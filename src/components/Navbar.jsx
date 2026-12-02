@@ -22,7 +22,6 @@ export default function Navbar() {
             SkillsHub<span className="brand-dot">.ng</span>
           </Link>
 
-          {/* Three-line Hamburger Button (visible only on mobile screens) */}
           <button
             type="button"
             className="hamburger-btn"
@@ -36,7 +35,16 @@ export default function Navbar() {
 
         <nav className={`nav-links ${menuOpen ? "open" : ""}`}>
           <Link to="/" onClick={closeMenu}>
+            Home
+          </Link>
+          <Link to="/about" onClick={closeMenu}>
+            About
+          </Link>
+          <Link to="/courses" onClick={closeMenu}>
             Courses
+          </Link>
+          <Link to="/contact" onClick={closeMenu}>
+            Support
           </Link>
 
           {savedUser ? (

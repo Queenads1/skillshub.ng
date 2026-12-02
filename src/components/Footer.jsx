@@ -17,9 +17,11 @@ export default function Footer() {
         <div>
           <h4>Quick Links</h4>
           <ul className="footer-links">
-            <li><Link to="/">Browse Courses</Link></li>
+            <li><Link to="/">Home</Link></li>
+            <li><Link to="/about">About Coach Queen</Link></li>
+            <li><Link to="/courses">All Courses</Link></li>
+            <li><Link to="/contact">Support & Contact</Link></li>
             <li><Link to="/login">Student & Instructor Login</Link></li>
-            <li><Link to="/register">Create an Account</Link></li>
           </ul>
         </div>
 
@@ -36,7 +38,7 @@ export default function Footer() {
 
       <div className="footer-bottom">
         <div className="container">
-          <p>&copy; {new Date().getFullYear()} SkillsHub.ng — Powered by Queen Corporate Services. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} SkillsHub.ng — Powered by Queen Corporate Services Ltd. All rights reserved.</p>
         </div>
       </div>
     </footer>
