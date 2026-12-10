@@ -1,16 +1,29 @@
-# React + Vite
+# SkillsHub.ng — Nigerian Digital E-Learning & Business Skills Academy
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+SkillsHub.ng is a full-stack online learning management system (LMS) designed for Nigerian entrepreneurs, founders, and professionals to master practical business compliance, CAC registration, tax filing, paid advertising, and digital tech skills.
 
-Currently, two official plugins are available:
+## Tech Stack
+- **Frontend:** React (Vite), React Router DOM, Custom CSS3
+- **Backend:** Node.js, Express.js, JSON Web Tokens (JWT), bcryptjs
+- **Database:** MySQL (`skillshub_db` via XAMPP / phpMyAdmin)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Key Features
+- **Role-Based Authentication:** Secure registration and login for **Students**, **Instructors**, and **Administrators** with encrypted passwords and protected routes.
+- **Course Catalogue & Search:** Filterable course directory across multiple business and tech categories.
+- **Checkout & Enrollment Flow:** Naira (`₦`) checkout verification (`SHUB-PAY-...`) that automatically records paid enrollments in MySQL.
+- **Protected Video Player (`/learn/:courseId`):** Streams HD video lessons exclusively to enrolled, paying students.
+- **Instructor Studio:** Allows instructors to publish new courses, attach YouTube/MP4 video links, and edit course prices, titles, and descriptions in real time.
+- **Executive Admin Portal:** Platform-wide oversight of users, published courses, and learner support messages.
 
-## React Compiler
+## Local Setup Instructions
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### 1. Database Setup (XAMPP / phpMyAdmin)
+1. Start **Apache** and **MySQL** in the XAMPP Control Panel.
+2. Open `http://localhost/phpmyadmin` and create a database named `skillshub_db`.
+3. Import or run the SQL schema (`users`, `courses`, `enrollments`, `support_messages`).
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+### 2. Backend Setup (Port 5001)
+```bash
+cd backend
+npm install
+npm start

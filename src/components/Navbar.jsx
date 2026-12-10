@@ -10,6 +10,7 @@ export default function Navbar() {
 
   const handleLogout = () => {
     localStorage.removeItem("skillshub_user");
+    localStorage.removeItem("skillshub_token");
     closeMenu();
     navigate("/login");
   };
@@ -34,18 +35,10 @@ export default function Navbar() {
         </div>
 
         <nav className={`nav-links ${menuOpen ? "open" : ""}`}>
-          <Link to="/" onClick={closeMenu}>
-            Home
-          </Link>
-          <Link to="/about" onClick={closeMenu}>
-            About
-          </Link>
-          <Link to="/courses" onClick={closeMenu}>
-            Courses
-          </Link>
-          <Link to="/contact" onClick={closeMenu}>
-            Support
-          </Link>
+          <Link to="/" onClick={closeMenu}>Home</Link>
+          <Link to="/about" onClick={closeMenu}>About</Link>
+          <Link to="/courses" onClick={closeMenu}>Courses</Link>
+          <Link to="/contact" onClick={closeMenu}>Support</Link>
 
           {savedUser ? (
             <>
@@ -62,12 +55,8 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <Link to="/login" className="btn-outline" onClick={closeMenu}>
-                Log In
-              </Link>
-              <Link to="/register" className="btn-primary" onClick={closeMenu}>
-                Sign Up
-              </Link>
+              <Link to="/login" className="btn-outline" onClick={closeMenu}>Log In</Link>
+              <Link to="/register" className="btn-primary" onClick={closeMenu}>Sign Up</Link>
             </>
           )}
         </nav>
