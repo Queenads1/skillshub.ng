@@ -22,7 +22,7 @@ SkillsHub.ng is a full-stack online learning management system (LMS) designed fo
 2. Open `http://localhost/phpmyadmin` and create a database named `skillshub_db`.
 3. Import or run the SQL schema (`users`, `courses`, `enrollments`, `support_messages`).
 
-### 2. Backend Setup (Port 5001)
+### 2. Backend Setup (Port 5000)
 ```bash
 cd backend
 npm install

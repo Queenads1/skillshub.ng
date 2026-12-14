@@ -8,6 +8,8 @@ const router = express.Router();
 // POST /api/auth/register (Public registration restricted to student or instructor)
 router.post("/register", async (req, res) => {
   try {
+    console.log("REGISTRATION REQUEST RECEIVED");
+console.log("Request body:", req.body);
     const { fullName, email, password, role } = req.body;
     if (!fullName || !email || !password) {
       return res.status(400).json({ message: "Full name, email, and password are required." });
@@ -37,9 +39,14 @@ router.post("/register", async (req, res) => {
       token,
       user: { id: result.insertId, fullName, email, role: userRole }
     });
-  } catch (err) {
-    res.status(500).json({ message: "Registration failed.", error: err.message });
-  }
+ }  catch (err) {
+  console.error("REGISTRATION ERROR:", err);
+
+  res.status(500).json({
+    message: "Registration failed.",
+    error: err.message
+  });
+}
 });
 
 // POST /api/auth/login (Students, Instructors & Database-Verified Admins)

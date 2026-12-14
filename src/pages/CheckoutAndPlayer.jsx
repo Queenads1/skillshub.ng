@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { mockCourses } from "../data/mockCourses";
 
-const API_BASE_URL = import.meta.env.vite_api_url || import.meta.env.vite_api_url || "http://localhost:5001/api";
+const API_BASE_URL = import.meta.env.vite_api_url || import.meta.env.vite_api_url || "http://localhost:5000/api";
 
 // Helper to convert standard YouTube watch URLs into embeddable URLs
 function getEmbedVideoUrl(url) {
@@ -101,7 +101,7 @@ export function CheckoutPage() {
 
       navigate(`/learn/${data.courseId}`);
     } catch (err) {
-      setErrorMsg("Cannot reach SkillsHub.ng payment server on Port 5001.");
+      setErrorMsg("Cannot reach SkillsHub.ng payment server on Port 5000.");
     } finally {
       setProcessing(false);
     }

@@ -29,7 +29,7 @@ export default function Contact() {
 
       setSubmitted(true);
     } catch (err) {
-      alert("Cannot reach SkillsHub.ng backend on Port 5001.");
+      alert("Cannot reach SkillsHub.ng backend on Port 5000.");
     } finally {
       setLoading(false);
     }

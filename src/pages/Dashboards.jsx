@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { mockCourses } from "../data/mockCourses";
 
-const API_BASE_URL = import.meta.env.vite_api_url || import.meta.env.vite_api_url || "http://localhost:5001/api";
+const API_BASE_URL = import.meta.env.vite_api_url || import.meta.env.vite_api_url || "http://localhost:5000/api";
 
 function getAuthHeaders() {
   const token = localStorage.getItem("skillshub_token");
@@ -156,7 +156,7 @@ export function InstructorDashboard() {
         resetForm();
       }
     } catch (err) {
-      setStatusMsg("Server connection error on Port 5001.");
+      setStatusMsg("Server connection error on Port 5000.");
     } finally {
       setSaving(false);
     }

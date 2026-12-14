@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 
-// Backend API Base URL for SkillsHub.ng (Port 5001)
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+// Backend API Base URL for SkillsHub.ng (Port 5000)
+// const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+const API_BASE_URL = "http://localhost:5000/api";
 
 // 1. Public Portal Login (Students & Instructors Only)
 export function Login() {
@@ -37,7 +39,7 @@ export function Login() {
       localStorage.setItem("skillshub_user", JSON.stringify(data.user));
       navigate(`/${data.user.role}-dashboard`);
     } catch (err) {
-      setStatusMsg("Cannot reach SkillsHub.ng backend on Port 5001.");
+      setStatusMsg("Cannot reach SkillsHub.ng backend on Port 5000.");
     } finally {
       setLoading(false);
     }
@@ -138,7 +140,7 @@ export function Register() {
       localStorage.setItem("skillshub_user", JSON.stringify(data.user));
       navigate(`/${data.user.role}-dashboard`);
     } catch (err) {
-      setStatusMsg("Cannot reach SkillsHub.ng backend on Port 5001.");
+      setStatusMsg("Cannot reach SkillsHub.ng backend on Port 5000.");
     } finally {
       setLoading(false);
     }
@@ -250,7 +252,7 @@ export function AdminLogin() {
       localStorage.setItem("skillshub_user", JSON.stringify(data.user));
       navigate("/admin-dashboard");
     } catch (err) {
-      setStatusMsg("Cannot reach SkillsHub.ng backend on Port 5001.");
+      setStatusMsg("Cannot reach SkillsHub.ng backend on Port 5000.");
     } finally {
       setLoading(false);
     }
