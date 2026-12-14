@@ -1,4 +1,4 @@
-export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+export const API_BASE_URL = "https://skillshub-ng.onrender.com/api" || "http://localhost:5174";
 
 export function getAuthHeaders() {
   const token = localStorage.getItem("skillshub_token");
