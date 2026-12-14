@@ -5,20 +5,35 @@ const transporter = require("../config/mailer");
 
 const router = express.Router();
 
+console.log("[SUPPORT] support.js loaded successfully");
+
 // POST /api/support
 router.post("/", async (req, res) => {
+  console.log("\n========== SUPPORT REQUEST RECEIVED ==========");
+  console.log("[SUPPORT] Time:", new Date().toISOString());
+
   try {
     const { fullName, email, subject, message } = req.body;
 
-    // Validate submitted information
+    console.log("[SUPPORT] Name:", fullName);
+    console.log("[SUPPORT] Email:", email);
+    console.log("[SUPPORT] Subject:", subject);
+
+    // Validate fields
     if (!fullName || !email || !subject || !message) {
+      console.error("[VALIDATION ERROR] Missing required fields");
+
       return res.status(400).json({
         success: false,
         message: "All fields are required."
       });
     }
 
-    // STEP 1: Save message to database
+    console.log("[VALIDATION SUCCESS] All fields are present");
+
+    // Save to database
+    console.log("[DATABASE] Attempting to save message...");
+
     const [result] = await db.query(
       `INSERT INTO support_messages
        (full_name, email, subject, message)
@@ -26,17 +41,19 @@ router.post("/", async (req, res) => {
       [fullName, email, subject, message]
     );
 
-    console.log("SUPPORT MESSAGE SAVED:", result.insertId);
+    console.log("[DATABASE SUCCESS] Message ID:", result.insertId);
 
-    // STEP 2: Send email notification
+    // Send email
+    console.log("[EMAIL] Attempting to send notification...");
+
     try {
-      await transporter.sendMail({
+      const info = await transporter.sendMail({
         from: `"SkillsHub.ng Support" <${process.env.EMAIL_USER}>`,
         to: process.env.SUPPORT_EMAIL,
         replyTo: email,
         subject: `New Support Message: ${subject}`,
         text: `
-You have received a new support message from SkillsHub.ng.
+New SkillsHub.ng Support Message
 
 Full Name: ${fullName}
 Email: ${email}
@@ -59,17 +76,22 @@ Message ID: ${result.insertId}
         `
       });
 
-      console.log("SUPPORT EMAIL SENT SUCCESSFULLY");
+      console.log("[EMAIL SUCCESS] Email sent successfully");
+      console.log("[EMAIL] Message ID:", info.messageId);
+
+      console.log("[SUPPORT SUCCESS] Database and email completed");
 
       return res.status(201).json({
         success: true,
+        saved: true,
+        emailSent: true,
         message: "Your message has been saved and email notification sent."
       });
 
     } catch (emailError) {
-      console.error("SUPPORT EMAIL ERROR:", emailError);
+      console.error("[EMAIL ERROR]", emailError.message);
+      console.error("[EMAIL ERROR CODE]", emailError.code);
 
-      // Message is already saved in the database
       return res.status(201).json({
         success: true,
         saved: true,
@@ -79,7 +101,9 @@ Message ID: ${result.insertId}
     }
 
   } catch (err) {
-    console.error("SUPPORT DATABASE ERROR:", err);
+    console.error("[SUPPORT DATABASE/REQUEST ERROR]", err);
+    console.error("[ERROR MESSAGE]", err.message);
+    console.error("[ERROR CODE]", err.code);
 
     return res.status(500).json({
       success: false,
@@ -89,7 +113,7 @@ Message ID: ${result.insertId}
   }
 });
 
-// Prevent HTML injection in email content
+// Prevent HTML injection
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
