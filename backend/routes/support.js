@@ -1,7 +1,6 @@
 
 const express = require("express");
 const db = require("../config/db");
-const transporter = require("../config/mailer");
 
 const router = express.Router();
 
@@ -31,7 +30,7 @@ router.post("/", async (req, res) => {
 
     console.log("[VALIDATION SUCCESS] All fields are present");
 
-    // Save to database
+    // Save message to database
     console.log("[DATABASE] Attempting to save message...");
 
     const [result] = await db.query(
@@ -42,68 +41,22 @@ router.post("/", async (req, res) => {
     );
 
     console.log("[DATABASE SUCCESS] Message ID:", result.insertId);
+    console.log("[SUPPORT SUCCESS] Message saved to database.");
+    console.log("===============================================\n");
 
-    // Send email
-    console.log("[EMAIL] Attempting to send notification...");
-
-    try {
-      const info = await transporter.sendMail({
-        from: `"SkillsHub.ng Support" <${process.env.EMAIL_USER}>`,
-        to: process.env.SUPPORT_EMAIL,
-        replyTo: email,
-        subject: `New Support Message: ${subject}`,
-        text: `
-New SkillsHub.ng Support Message
-
-Full Name: ${fullName}
-Email: ${email}
-Subject: ${subject}
-
-Message:
-${message}
-
-Message ID: ${result.insertId}
-        `,
-        html: `
-          <h2>New SkillsHub.ng Support Message</h2>
-          <p><strong>Full Name:</strong> ${escapeHtml(fullName)}</p>
-          <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-          <p><strong>Subject:</strong> ${escapeHtml(subject)}</p>
-          <p><strong>Message:</strong></p>
-          <p>${escapeHtml(message).replace(/\n/g, "<br>")}</p>
-          <hr>
-          <p>Message ID: ${result.insertId}</p>
-        `
-      });
-
-      console.log("[EMAIL SUCCESS] Email sent successfully");
-      console.log("[EMAIL] Message ID:", info.messageId);
-
-      console.log("[SUPPORT SUCCESS] Database and email completed");
-
-      return res.status(201).json({
-        success: true,
-        saved: true,
-        emailSent: true,
-        message: "Your message has been saved and email notification sent."
-      });
-
-    } catch (emailError) {
-      console.error("[EMAIL ERROR]", emailError.message);
-      console.error("[EMAIL ERROR CODE]", emailError.code);
-
-      return res.status(201).json({
-        success: true,
-        saved: true,
-        emailSent: false,
-        message: "Your message was saved, but email notification could not be sent."
-      });
-    }
+    return res.status(201).json({
+      success: true,
+      saved: true,
+      message: "Your support message has been saved successfully."
+    });
 
   } catch (err) {
-    console.error("[SUPPORT DATABASE/REQUEST ERROR]", err);
+    console.error("[SUPPORT DATABASE ERROR]", err);
     console.error("[ERROR MESSAGE]", err.message);
     console.error("[ERROR CODE]", err.code);
+
+    console.log("[SUPPORT FAILED] Message could not be saved.");
+    console.log("===============================================\n");
 
     return res.status(500).json({
       success: false,
@@ -112,16 +65,5 @@ Message ID: ${result.insertId}
     });
   }
 });
-
-// Prevent HTML injection
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
-}
 
 module.exports = router;
