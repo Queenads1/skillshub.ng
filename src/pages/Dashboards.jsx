@@ -71,15 +71,17 @@ export function StudentDashboard() {
     setActiveSection("certificates");
   };
 
-  // Generate & Download / Print Official SkillsHub.ng Certificate
+  // Generate & Download / Print Official SkillsHub.ng Certificate with Official Signature
   const handleDownloadCertificate = (courseItem) => {
     const studentName = savedUser.fullName || "SkillsHub Learner";
+    const signerName = courseItem.instructor_name || "Queen Corporate Services";
     const certCode = `SHNG-CERT-${new Date().getFullYear()}-${String(courseItem.id).padStart(4, "0")}`;
     const issueDate = new Date().toLocaleDateString("en-NG", {
       year: "numeric",
       month: "long",
       day: "numeric"
     });
+    const signatureImgUrl = `${window.location.origin}/signature.png`;
 
     const certWindow = window.open("", "_blank", "width=950,height=700");
     if (!certWindow) return;
@@ -108,7 +110,7 @@ export function StudentDashboard() {
               border: 12px solid #0a2540;
               outline: 4px solid #f59e0b;
               outline-offset: -20px;
-              padding: 48px 56px;
+              padding: 44px 56px;
               text-align: center;
               box-sizing: border-box;
               box-shadow: 0 20px 45px rgba(10, 37, 64, 0.14);
@@ -130,9 +132,9 @@ export function StudentDashboard() {
               margin-top: 6px;
             }
             h1 {
-              font-size: 40px;
+              font-size: 38px;
               color: #0a2540;
-              margin: 22px 0 10px;
+              margin: 18px 0 8px;
               letter-spacing: 2px;
             }
             .present {
@@ -146,8 +148,8 @@ export function StudentDashboard() {
               color: #d97706;
               border-bottom: 2px solid #cbd5e1;
               display: inline-block;
-              padding: 8px 36px;
-              margin: 14px 0 18px;
+              padding: 6px 36px;
+              margin: 12px 0 16px;
             }
             .course-title {
               font-family: 'Segoe UI', Arial, sans-serif;
@@ -160,23 +162,40 @@ export function StudentDashboard() {
               font-family: 'Segoe UI', Arial, sans-serif;
               font-size: 14px;
               color: #475569;
-              margin-bottom: 34px;
+              margin-bottom: 24px;
             }
             .footer-row {
               display: flex;
               justify-content: space-between;
               align-items: flex-end;
-              margin-top: 28px;
-              padding-top: 18px;
+              margin-top: 20px;
+              padding-top: 16px;
               border-top: 1px solid #e2e8f0;
               font-family: 'Segoe UI', Arial, sans-serif;
               font-size: 13px;
               color: #334155;
             }
+            .sig-block {
+              width: 240px;
+              text-align: center;
+            }
+            .cursive-sig {
+              font-family: 'Brush Script MT', 'Segoe Script', 'Lucida Handwriting', cursive;
+              font-size: 30px;
+              color: #0a2540;
+              line-height: 1.1;
+              margin-bottom: 4px;
+              transform: rotate(-2deg);
+            }
+            .sig-img {
+              max-height: 46px;
+              max-width: 180px;
+              margin-bottom: 4px;
+              object-fit: contain;
+            }
             .sig-line {
               border-top: 1.5px solid #0a2540;
               padding-top: 6px;
-              width: 210px;
               font-weight: 700;
             }
             .seal {
@@ -204,21 +223,39 @@ export function StudentDashboard() {
             <div class="recipient">${studentName}</div>
             <div class="present">for successfully completing 100% of the practical curriculum in</div>
             <div class="course-title">${courseItem.title}</div>
-            <div class="track">Specialization Track: ${courseItem.category} • Instructor: ${courseItem.instructor_name || "SkillsHub.ng Faculty"}</div>
+            <div class="track">Specialization Track: ${courseItem.category} • Faculty: ${signerName}</div>
             <div class="footer-row">
-              <div class="sig-line">
-                ${courseItem.instructor_name || "Lead Faculty"}<br/>
-                <span style="font-weight:400;color:#64748b;">Course Instructor</span>
+              <div class="sig-block">
+                <img
+                  src="${signatureImgUrl}"
+                  alt="Authorized Signature"
+                  class="sig-img"
+                  onerror="this.style.display='none'; document.getElementById('fallback-sig').style.display='block';"
+                />
+                <div id="fallback-sig" class="cursive-sig" style="display:block;">${signerName}</div>
+                <div class="sig-line">
+                  ${signerName}<br/>
+                  <span style="font-weight:400;color:#64748b;">Lead Faculty & Director, SkillsHub.ng</span>
+                </div>
               </div>
               <div class="seal">VERIFIED<br/>SKILLSHUB<br/>2026</div>
-              <div class="sig-line">
-                Date: ${issueDate}<br/>
-                <span style="font-weight:400;color:#64748b;">ID: ${certCode}</span>
+              <div class="sig-block">
+                <div style="height: 36px;"></div>
+                <div class="sig-line">
+                  Date: ${issueDate}<br/>
+                  <span style="font-weight:400;color:#64748b;">ID: ${certCode}</span>
+                </div>
               </div>
             </div>
           </div>
           <script>
-            window.onload = function() { window.print(); };
+            window.onload = function() {
+              var img = document.querySelector('.sig-img');
+              if (img && img.complete && img.naturalWidth > 0) {
+                document.getElementById('fallback-sig').style.display = 'none';
+              }
+              window.print();
+            };
           </script>
         </body>
       </html>
@@ -517,7 +554,7 @@ export function StudentDashboard() {
           <div>
             <h2 style={{ marginBottom: "0.5rem", color: "#0a2540" }}>Verified SkillsHub.ng Certificates ({completedCourses.length})</h2>
             <p style={{ color: "#64748b", marginBottom: "1.5rem" }}>
-              Complete 100% of any enrolled course to generate and download your official gold-seal SkillsHub.ng Certificate of Completion.
+              Complete 100% of any enrolled course to generate and download your official signed SkillsHub.ng Certificate of Completion.
             </p>
 
             {completedCourses.length === 0 ? (
@@ -551,7 +588,7 @@ export function StudentDashboard() {
                       Recipient: <strong>{savedUser.fullName || "Learner"}</strong>
                     </p>
                     <p style={{ fontSize: "0.82rem", color: "#64748b" }}>
-                      Instructor: {cert.instructor_name} • Certificate ID: <strong>SHNG-CERT-{new Date().getFullYear()}-{String(cert.id).padStart(4, "0")}</strong>
+                      Signed by: {cert.instructor_name} • Certificate ID: <strong>SHNG-CERT-{new Date().getFullYear()}-{String(cert.id).padStart(4, "0")}</strong>
                     </p>
                     <button
                       type="button"
