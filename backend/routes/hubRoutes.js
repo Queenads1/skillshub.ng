@@ -1,8 +1,23 @@
 const express = require("express");
+const bcrypt = require("bcryptjs");
 const db = require("../config/db");
 const { verifyToken, authorizeRoles } = require("../middleware/authMiddleware");
 
 const router = express.Router();
+
+// Ensure sub_role column exists on users table for Sub-Admin designations
+async function ensureSubRoleColumn() {
+  try {
+    const [cols] = await db.query("SHOW COLUMNS FROM users");
+    const colNames = cols.map((c) => c.Field);
+    if (!colNames.includes("sub_role")) {
+      await db.query("ALTER TABLE users ADD COLUMN sub_role VARCHAR(100) DEFAULT NULL");
+    }
+    return colNames.includes("password") ? "password" : "password_hash";
+  } catch {
+    return "password";
+  }
+}
 
 // 1. GET /api/courses (Public list of courses in MySQL)
 router.get("/courses", async (req, res) => {
@@ -170,6 +185,28 @@ router.put("/enrollments/:id/progress", verifyToken, async (req, res) => {
   }
 });
 
+// 6c. GET /api/instructor/analytics (Instructor views student enrollments, revenue & timeline for their courses)
+router.get("/instructor/analytics", verifyToken, authorizeRoles("instructor", "admin"), async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT e.id, e.student_id, e.course_id, e.progress, e.payment_reference,
+              COALESCE(e.amount_paid, c.price, 0) AS amount_paid,
+              e.enrolled_at,
+              u.full_name AS student_name, u.email AS student_email,
+              c.title AS course_title, c.category, c.instructor_name, c.instructor_id
+       FROM enrollments e
+       JOIN courses c ON e.course_id = c.id
+       LEFT JOIN users u ON e.student_id = u.id
+       WHERE c.instructor_id = ? OR LOWER(c.instructor_name) = LOWER(?)
+       ORDER BY e.enrolled_at DESC`,
+      [req.user.id, req.user.fullName || ""]
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to load instructor analytics.", error: err.message });
+  }
+});
+
 // 7. POST /api/support (Submit support message)
 router.post("/support", async (req, res) => {
   try {
@@ -192,7 +229,8 @@ router.post("/support", async (req, res) => {
 // 8. GET /api/admin/overview (Admin views users, courses, enrollments, and support messages)
 router.get("/admin/overview", verifyToken, authorizeRoles("admin"), async (req, res) => {
   try {
-    const [users] = await db.query("SELECT id, full_name, email, role, created_at FROM users ORDER BY created_at DESC");
+    await ensureSubRoleColumn();
+    const [users] = await db.query("SELECT id, full_name, email, role, sub_role, created_at FROM users ORDER BY created_at DESC");
     const [courses] = await db.query("SELECT * FROM courses ORDER BY created_at DESC");
     const [enrollments] = await db.query(
       `SELECT e.id, e.student_id AS user_id, e.course_id, e.progress, e.payment_reference, e.amount_paid, e.enrolled_at,
@@ -207,6 +245,41 @@ router.get("/admin/overview", verifyToken, authorizeRoles("admin"), async (req, 
     res.json({ users, courses, enrollments, messages });
   } catch (err) {
     res.status(500).json({ message: "Failed to load admin overview.", error: err.message });
+  }
+});
+
+// 8b. POST /api/admin/sub-admins (Super Admin creates a Sub-Admin: Customer Support, Operations Manager, etc.)
+router.post("/admin/sub-admins", verifyToken, authorizeRoles("admin"), async (req, res) => {
+  try {
+    const { fullName, email, password, subRole } = req.body;
+    if (!fullName || !email || !password) {
+      return res.status(400).json({ message: "Full name, email, and temporary password are required." });
+    }
+
+    const pwdCol = await ensureSubRoleColumn();
+    const [existing] = await db.query("SELECT id FROM users WHERE email = ?", [email]);
+    if (existing.length > 0) {
+      return res.status(409).json({ message: "An account with this email already exists." });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const assignedSubRole = subRole || "Customer Support Lead";
+
+    const [result] = await db.query(
+      `INSERT INTO users (full_name, email, ${pwdCol}, role, sub_role) VALUES (?, ?, ?, 'admin', ?)`,
+      [fullName, email, hashedPassword, assignedSubRole]
+    );
+
+    res.status(201).json({
+      id: result.insertId,
+      full_name: fullName,
+      email,
+      role: "admin",
+      sub_role: assignedSubRole,
+      message: `Sub-Admin (${assignedSubRole}) created successfully!`
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to create sub-admin.", error: err.message });
   }
 });
 
@@ -276,14 +349,19 @@ router.delete("/admin/enrollments/:id", verifyToken, authorizeRoles("admin"), as
   }
 });
 
-// 11. PUT /api/admin/users/:id/role (Admin updates a user's role)
+// 11. PUT /api/admin/users/:id/role (Admin updates a user's role or sub_role)
 router.put("/admin/users/:id/role", verifyToken, authorizeRoles("admin"), async (req, res) => {
   try {
-    const { role } = req.body;
+    const { role, subRole } = req.body;
     if (!["student", "instructor", "admin"].includes(role)) {
       return res.status(400).json({ message: "Invalid role." });
     }
-    await db.query("UPDATE users SET role = ? WHERE id = ?", [role, req.params.id]);
+    await ensureSubRoleColumn();
+    await db.query("UPDATE users SET role = ?, sub_role = ? WHERE id = ?", [
+      role,
+      role === "admin" ? subRole || "Sub-Admin" : null,
+      req.params.id
+    ]);
     res.json({ message: "User role updated." });
   } catch (err) {
     res.status(500).json({ message: "Failed to update role.", error: err.message });

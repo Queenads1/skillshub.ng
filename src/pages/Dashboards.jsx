@@ -14,6 +14,58 @@ function getAuthHeaders() {
   };
 }
 
+const TIMEFRAME_OPTIONS = [
+  { id: "7d", label: "Last 7 Days", days: 7 },
+  { id: "14d", label: "Last 2 Weeks", days: 14 },
+  { id: "30d", label: "Last 1 Month", days: 30 },
+  { id: "60d", label: "Last 2 Months", days: 60 },
+  { id: "365d", label: "Last 1 Year", days: 365 },
+  { id: "all", label: "All Time", days: null }
+];
+
+function filterByTimeframe(records, timeframeId) {
+  const option = TIMEFRAME_OPTIONS.find((t) => t.id === timeframeId);
+  if (!option || !option.days) return records;
+  const cutoff = Date.now() - option.days * 24 * 60 * 60 * 1000;
+  return records.filter((item) => {
+    if (!item.enrolled_at) return true;
+    const ts = new Date(item.enrolled_at).getTime();
+    return Number.isNaN(ts) ? true : ts >= cutoff;
+  });
+}
+
+function buildChartBuckets(records, timeframeId) {
+  const bucketCount = timeframeId === "7d" ? 7 : timeframeId === "14d" ? 7 : 6;
+  const option = TIMEFRAME_OPTIONS.find((t) => t.id === timeframeId);
+  const totalDays = option?.days || 180;
+  const stepMs = (totalDays * 24 * 60 * 60 * 1000) / bucketCount;
+  const now = Date.now();
+
+  const buckets = Array.from({ length: bucketCount }, (_, idx) => {
+    const start = now - (bucketCount - idx) * stepMs;
+    const end = now - (bucketCount - idx - 1) * stepMs;
+    const labelDate = new Date(end);
+    const label =
+      timeframeId === "365d" || timeframeId === "all"
+        ? labelDate.toLocaleDateString("en-NG", { month: "short", year: "2-digit" })
+        : labelDate.toLocaleDateString("en-NG", { day: "numeric", month: "short" });
+    return { label, start, end, revenue: 0, students: 0 };
+  });
+
+  records.forEach((r) => {
+    const ts = r.enrolled_at ? new Date(r.enrolled_at).getTime() : now;
+    const amt = Number(r.amount_paid || r.price || 0);
+    const target =
+      buckets.find((b) => ts >= b.start && ts <= b.end) || buckets[buckets.length - 1];
+    if (target) {
+      target.revenue += amt;
+      target.students += 1;
+    }
+  });
+
+  return buckets;
+}
+
 // ============================================================================
 // 1. GLOBAL STUDENT LEARNING PORTAL (Coursera / Udemy Experience)
 // ============================================================================
@@ -55,7 +107,6 @@ export function StudentDashboard() {
     navigate("/login");
   };
 
-  // Mark Course 100% Complete (Persists to Aiven MySQL & Unlocks Certificate)
   const handleMarkCourseComplete = async (enrollmentId) => {
     try {
       await fetch(`${API_BASE_URL}/enrollments/${enrollmentId}/progress`, {
@@ -64,7 +115,7 @@ export function StudentDashboard() {
         body: JSON.stringify({ progress: 100 })
       });
     } catch {
-      // Fall back to immediate state update
+      // Immediate UI fallback
     }
     setEnrollments((prev) =>
       prev.map((item) => (item.id === enrollmentId ? { ...item, progress: 100 } : item))
@@ -72,7 +123,6 @@ export function StudentDashboard() {
     setActiveSection("certificates");
   };
 
-  // Generate & Download / Print Official SkillsHub.ng Certificate with src/assets/signature.png
   const handleDownloadCertificate = (courseItem) => {
     const studentName = savedUser.fullName || "SkillsHub Learner";
     const signerName = courseItem.instructor_name || "Queen Corporate Services";
@@ -293,7 +343,6 @@ export function StudentDashboard() {
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: "#f8fafc" }}>
-      {/* Dedicated Learner Sidebar */}
       <aside
         style={{
           width: "255px",
@@ -403,9 +452,7 @@ export function StudentDashboard() {
         </div>
       </aside>
 
-      {/* Main Learner Workspace */}
       <main style={{ flex: 1, padding: "2rem 2.25rem", overflowX: "auto" }}>
-        {/* Hero Learner Welcome Banner */}
         <div
           style={{
             background: "linear-gradient(135deg, #0a2540 0%, #1e3a8a 100%)",
@@ -436,7 +483,6 @@ export function StudentDashboard() {
           </button>
         </div>
 
-        {/* Learner KPI Metrics */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(195px, 1fr))", gap: "1rem", marginBottom: "2rem" }}>
           <div style={{ background: "#ffffff", padding: "1.25rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
             <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>ENROLLED COURSES</div>
@@ -462,7 +508,6 @@ export function StudentDashboard() {
           </div>
         </div>
 
-        {/* SECTION 1: MY LEARNING */}
         {activeSection === "my-learning" && (
           <div>
             <h2 style={{ marginBottom: "1.1rem", color: "#0a2540" }}>My Unlocked Courses ({enrollments.length})</h2>
@@ -535,7 +580,6 @@ export function StudentDashboard() {
           </div>
         )}
 
-        {/* SECTION 2: EXPLORE CATALOG */}
         {activeSection === "explore" && (
           <div>
             <h2 style={{ marginBottom: "1.1rem", color: "#0a2540" }}>Available Courses on SkillsHub.ng</h2>
@@ -562,7 +606,6 @@ export function StudentDashboard() {
           </div>
         )}
 
-        {/* SECTION 3: CERTIFICATES */}
         {activeSection === "certificates" && (
           <div>
             <h2 style={{ marginBottom: "0.5rem", color: "#0a2540" }}>Verified SkillsHub.ng Certificates ({completedCourses.length})</h2>
@@ -618,7 +661,6 @@ export function StudentDashboard() {
           </div>
         )}
 
-        {/* SECTION 4: RECEIPTS */}
         {activeSection === "receipts" && (
           <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
             <h3 style={{ marginBottom: "1rem" }}>Payment & Access History</h3>
@@ -658,6 +700,8 @@ export function InstructorDashboard() {
   const navigate = useNavigate();
   const savedUser = JSON.parse(localStorage.getItem("skillshub_user") || "{}");
   const [courses, setCourses] = useState([]);
+  const [instructorEnrollments, setInstructorEnrollments] = useState([]);
+  const [analyticsTimeframe, setAnalyticsTimeframe] = useState("30d");
   const [activeTab, setActiveTab] = useState("studio");
   const [editingId, setEditingId] = useState(null);
 
@@ -671,10 +715,14 @@ export function InstructorDashboard() {
 
   const loadCourses = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/courses`);
-      if (res.ok) setCourses(await res.json());
+      const [coursesRes, analyticsRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/courses`),
+        fetch(`${API_BASE_URL}/instructor/analytics`, { headers: getAuthHeaders() })
+      ]);
+      if (coursesRes.ok) setCourses(await coursesRes.json());
+      if (analyticsRes.ok) setInstructorEnrollments(await analyticsRes.json());
     } catch (err) {
-      console.error("Error loading courses:", err);
+      console.error("Error loading instructor data:", err);
     }
   };
 
@@ -739,10 +787,17 @@ export function InstructorDashboard() {
   };
 
   const totalCatalogValue = courses.reduce((acc, c) => acc + Number(c.price || 0), 0);
+  const filteredInstructorEnrollments = filterByTimeframe(instructorEnrollments, analyticsTimeframe);
+  const periodGrossRevenue = filteredInstructorEnrollments.reduce(
+    (sum, item) => sum + Number(item.amount_paid || 0),
+    0
+  );
+  const periodNetEarnings = Math.round(periodGrossRevenue * 0.8);
+  const instructorChartData = buildChartBuckets(filteredInstructorEnrollments, analyticsTimeframe);
+  const maxInstructorChartRevenue = Math.max(1, ...instructorChartData.map((b) => b.revenue));
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: "#f8fafc" }}>
-      {/* Dedicated Instructor Sidebar */}
       <aside
         style={{
           width: "255px",
@@ -830,7 +885,6 @@ export function InstructorDashboard() {
         </div>
       </aside>
 
-      {/* Main Instructor Workspace */}
       <main style={{ flex: 1, padding: "2rem 2.25rem", overflowX: "auto" }}>
         <div style={{ marginBottom: "1.75rem" }}>
           <span className="course-badge">FACULTY CREATOR PORTAL</span>
@@ -838,7 +892,6 @@ export function InstructorDashboard() {
           <p style={{ color: "#64748b" }}>Create structured video courses, update pricing, and track learner performance.</p>
         </div>
 
-        {/* Instructor Analytics Row */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(195px, 1fr))", gap: "1rem", marginBottom: "1.75rem" }}>
           <div style={{ background: "#ffffff", padding: "1.25rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
             <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>PUBLISHED COURSES</div>
@@ -990,11 +1043,128 @@ export function InstructorDashboard() {
         )}
 
         {activeTab === "earnings" && (
-          <div style={{ background: "#fff", padding: "1.75rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-            <h3>Instructor Payouts & Revenue Share</h3>
-            <p style={{ color: "#64748b", marginTop: "0.4rem" }}>
-              Instructors earn 80% net revenue share on every direct enrollment. Payouts settle automatically to your verified Nigerian bank account.
-            </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+            <div style={{ background: "#fff", padding: "1.35rem 1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+              <div>
+                <h3 style={{ color: "#0a2540" }}>Instructor Revenue & Student Enrollment Insights</h3>
+                <p style={{ fontSize: "0.85rem", color: "#64748b" }}>
+                  Filter your student sign-ups and earnings across any date window.
+                </p>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+                {TIMEFRAME_OPTIONS.map((tf) => (
+                  <button
+                    key={tf.id}
+                    type="button"
+                    onClick={() => setAnalyticsTimeframe(tf.id)}
+                    style={{
+                      padding: "0.45rem 0.85rem",
+                      borderRadius: "999px",
+                      border: analyticsTimeframe === tf.id ? "none" : "1px solid #cbd5e1",
+                      background: analyticsTimeframe === tf.id ? "#0a2540" : "#f8fafc",
+                      color: analyticsTimeframe === tf.id ? "#ffffff" : "#334155",
+                      fontWeight: 700,
+                      fontSize: "0.8rem",
+                      cursor: "pointer"
+                    }}
+                  >
+                    {tf.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "1rem" }}>
+              <div style={{ background: "#fff", padding: "1.35rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 700 }}>
+                  STUDENTS ENROLLED ({TIMEFRAME_OPTIONS.find((t) => t.id === analyticsTimeframe)?.label.toUpperCase()})
+                </div>
+                <div style={{ fontSize: "1.85rem", fontWeight: 800, color: "#0a2540", marginTop: "0.25rem" }}>
+                  {filteredInstructorEnrollments.length}
+                </div>
+              </div>
+              <div style={{ background: "#fff", padding: "1.35rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 700 }}>GROSS COURSE REVENUE</div>
+                <div style={{ fontSize: "1.85rem", fontWeight: 800, color: "#ea580c", marginTop: "0.25rem" }}>
+                  ₦{periodGrossRevenue.toLocaleString()}
+                </div>
+              </div>
+              <div style={{ background: "#fff", padding: "1.35rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 700 }}>YOUR NET PAYOUT (80%)</div>
+                <div style={{ fontSize: "1.85rem", fontWeight: 800, color: "#16a34a", marginTop: "0.25rem" }}>
+                  ₦{periodNetEarnings.toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ background: "#fff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
+              <h4 style={{ color: "#0a2540", marginBottom: "1rem" }}>
+                Revenue & Enrollment Trend ({TIMEFRAME_OPTIONS.find((t) => t.id === analyticsTimeframe)?.label})
+              </h4>
+              <div style={{ display: "grid", gridTemplateColumns: `repeat(${instructorChartData.length}, 1fr)`, gap: "0.75rem", alignItems: "end", height: "200px", padding: "1rem 0.5rem 0", borderBottom: "2px solid #e2e8f0" }}>
+                {instructorChartData.map((bar, idx) => {
+                  const heightPct = bar.revenue > 0 ? Math.max(14, Math.round((bar.revenue / maxInstructorChartRevenue) * 100)) : 6;
+                  return (
+                    <div key={idx} style={{ display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }}>
+                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#0a2540", marginBottom: "0.3rem" }}>
+                        {bar.revenue > 0 ? `₦${(bar.revenue / 1000).toFixed(0)}k` : "₦0"}
+                      </span>
+                      <div
+                        title={`${bar.label}: ${bar.students} student(s) • ₦${bar.revenue.toLocaleString()}`}
+                        style={{
+                          width: "100%",
+                          maxWidth: "46px",
+                          height: `${heightPct}%`,
+                          background: bar.revenue > 0 ? "linear-gradient(180deg, #f59e0b 0%, #0a2540 100%)" : "#e2e8f0",
+                          borderRadius: "8px 8px 0 0",
+                          transition: "height 0.3s ease"
+                        }}
+                      />
+                      <span style={{ fontSize: "0.7rem", color: "#64748b", marginTop: "0.35rem" }}>{bar.students} std</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: `repeat(${instructorChartData.length}, 1fr)`, gap: "0.75rem", textAlign: "center", marginTop: "0.45rem" }}>
+                {instructorChartData.map((bar, idx) => (
+                  <div key={idx} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#475569" }}>{bar.label}</div>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ background: "#fff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
+              <h4 style={{ color: "#0a2540", marginBottom: "0.9rem" }}>
+                Enrolled Students in Selected Period ({filteredInstructorEnrollments.length})
+              </h4>
+              {filteredInstructorEnrollments.length === 0 ? (
+                <p style={{ color: "#64748b" }}>No student enrollments recorded in this timeframe yet.</p>
+              ) : (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
+                    <thead>
+                      <tr style={{ background: "#f8fafc", borderBottom: "2px solid #e2e8f0", textAlign: "left" }}>
+                        <th style={{ padding: "0.65rem" }}>Student Name</th>
+                        <th style={{ padding: "0.65rem" }}>Course</th>
+                        <th style={{ padding: "0.65rem" }}>Amount Paid</th>
+                        <th style={{ padding: "0.65rem" }}>Date Enrolled</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredInstructorEnrollments.map((enr) => (
+                        <tr key={enr.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                          <td style={{ padding: "0.65rem", fontWeight: 600 }}>{enr.student_name || "Learner"}</td>
+                          <td style={{ padding: "0.65rem" }}>{enr.course_title}</td>
+                          <td style={{ padding: "0.65rem", color: "#16a34a", fontWeight: 700 }}>₦{Number(enr.amount_paid || 0).toLocaleString()}</td>
+                          <td style={{ padding: "0.65rem", color: "#64748b" }}>
+                            {enr.enrolled_at ? new Date(enr.enrolled_at).toLocaleDateString("en-NG") : "Recent"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </main>
@@ -1003,7 +1173,7 @@ export function InstructorDashboard() {
 }
 
 // ============================================================================
-// 3. EXECUTIVE ADMIN CONTROL CENTRE (Full Course Upload/Edit, Instructor Assignment & Manual Student Access Grant)
+// 3. EXECUTIVE ADMIN CONTROL CENTRE (Sub-Admin Team Creator, Course Governance & Analytics)
 // ============================================================================
 export function AdminDashboard() {
   const navigate = useNavigate();
@@ -1016,12 +1186,20 @@ export function AdminDashboard() {
     messages: []
   });
   const [activeTab, setActiveTab] = useState("overview");
+  const [adminTimeframe, setAdminTimeframe] = useState("30d");
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusBanner, setStatusBanner] = useState("");
   const [resolvedTicketIds, setResolvedTicketIds] = useState([]);
 
-  // Admin Course Upload / Edit State (Includes Instructor Name Override!)
+  // Sub-Admin / Staff Team Creator State
+  const [subAdminName, setSubAdminName] = useState("");
+  const [subAdminEmail, setSubAdminEmail] = useState("");
+  const [subAdminPassword, setSubAdminPassword] = useState("");
+  const [subAdminRoleTitle, setSubAdminRoleTitle] = useState("Customer Support Lead");
+  const [creatingSubAdmin, setCreatingSubAdmin] = useState(false);
+
+  // Admin Course Upload / Edit State
   const [courseFormId, setCourseFormId] = useState(null);
   const [courseTitle, setCourseTitle] = useState("");
   const [courseCategory, setCourseCategory] = useState("CAC & Compliance");
@@ -1064,6 +1242,38 @@ export function AdminDashboard() {
     navigate("/admin-login");
   };
 
+  // Super Admin creates a Sub-Admin (Customer Support, Operations Manager, Finance Officer, etc.)
+  const handleCreateSubAdmin = async (e) => {
+    e.preventDefault();
+    setCreatingSubAdmin(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/sub-admins`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          fullName: subAdminName,
+          email: subAdminEmail,
+          password: subAdminPassword,
+          subRole: subAdminRoleTitle
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusBanner(data.message || "Could not create sub-admin account.");
+      } else {
+        await loadAdminData();
+        setStatusBanner(`Created Sub-Admin "${subAdminName}" (${subAdminRoleTitle}) — they can now sign in at /admin-login!`);
+        setSubAdminName("");
+        setSubAdminEmail("");
+        setSubAdminPassword("");
+      }
+    } catch {
+      setStatusBanner("Network error creating sub-admin.");
+    } finally {
+      setCreatingSubAdmin(false);
+    }
+  };
+
   const resetCourseForm = () => {
     setCourseFormId(null);
     setCourseTitle("");
@@ -1085,7 +1295,6 @@ export function AdminDashboard() {
     setActiveTab("courses");
   };
 
-  // Admin Create OR Update Any Course (Including Changing Instructor Name)
   const handleAdminSaveCourse = async (e) => {
     e.preventDefault();
     const payload = {
@@ -1147,7 +1356,6 @@ export function AdminDashboard() {
     resetCourseForm();
   };
 
-  // Admin Delete Course
   const handleDeleteCourse = async (course) => {
     try {
       await fetch(`${API_BASE_URL}/courses/${course.id}`, {
@@ -1164,7 +1372,6 @@ export function AdminDashboard() {
     setStatusBanner(`Removed course "${course.title}" from catalog.`);
   };
 
-  // Admin Grant Student Access to Any Paid Course
   const handleGrantStudentAccess = async (e) => {
     e.preventDefault();
     if (!selectedStudentId || !selectedCourseId) return;
@@ -1220,7 +1427,6 @@ export function AdminDashboard() {
     setSelectedCourseId("");
   };
 
-  // Admin Revoke Student Course Access
   const handleRevokeAccess = async (enrollment) => {
     try {
       await fetch(`${API_BASE_URL}/admin/enrollments/${enrollment.id}`, {
@@ -1237,25 +1443,25 @@ export function AdminDashboard() {
     setStatusBanner(`Revoked course access for ${enrollment.student_name || "Student"}.`);
   };
 
-  // Admin Change User Role
-  const handleRoleChange = async (userId, newRole) => {
+  const handleRoleChange = async (userId, newRole, subRole = null) => {
     try {
       await fetch(`${API_BASE_URL}/admin/users/${userId}/role`, {
         method: "PUT",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ role: newRole })
+        body: JSON.stringify({ role: newRole, subRole })
       });
     } catch {
       // Immediate state update
     }
     setOverview((prev) => ({
       ...prev,
-      users: prev.users.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
+      users: prev.users.map((u) =>
+        u.id === userId ? { ...u, role: newRole, sub_role: newRole === "admin" ? subRole || u.sub_role || "Sub-Admin" : null } : u
+      )
     }));
-    setStatusBanner(`Updated user #${userId} role to ${newRole.toUpperCase()}.`);
+    setStatusBanner(`Updated user #${userId} role to ${newRole.toUpperCase()}${subRole ? ` (${subRole})` : ""}.`);
   };
 
-  // Admin Remove User
   const handleRemoveUser = async (user) => {
     try {
       await fetch(`${API_BASE_URL}/admin/users/${user.id}`, {
@@ -1272,7 +1478,6 @@ export function AdminDashboard() {
     setStatusBanner(`Removed user "${user.full_name}" from platform.`);
   };
 
-  // Admin Delete Support Ticket
   const handleDeleteMessage = async (msgId) => {
     try {
       await fetch(`${API_BASE_URL}/support/${msgId}`, {
@@ -1292,18 +1497,23 @@ export function AdminDashboard() {
   const allCourses = [...overview.courses, ...mockCourses];
   const studentUsers = overview.users.filter((u) => u.role === "student");
   const instructorCount = overview.users.filter((u) => u.role === "instructor").length;
+  const adminTeamCount = overview.users.filter((u) => u.role === "admin").length;
 
-  const enrollmentRevenue = overview.enrollments.reduce(
+  const filteredAdminEnrollments = filterByTimeframe(overview.enrollments, adminTimeframe);
+  const enrollmentRevenue = filteredAdminEnrollments.reduce(
     (sum, enr) => sum + Number(enr.amount_paid || enr.price || 0),
     0
   );
   const totalRevenueGenerated = enrollmentRevenue;
+  const adminChartData = buildChartBuckets(filteredAdminEnrollments, adminTimeframe);
+  const maxAdminChartRevenue = Math.max(1, ...adminChartData.map((b) => b.revenue));
 
   const filteredUsers = overview.users.filter((u) => {
     const matchesRole = roleFilter === "all" || u.role === roleFilter;
     const matchesSearch =
       (u.full_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (u.email || "").toLowerCase().includes(searchTerm.toLowerCase());
+      (u.email || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (u.sub_role || "").toLowerCase().includes(searchTerm.toLowerCase());
     return matchesRole && matchesSearch;
   });
 
@@ -1311,13 +1521,12 @@ export function AdminDashboard() {
     { id: "overview", label: "Executive Insights", icon: "📊" },
     { id: "courses", label: "Upload & Edit Courses", icon: "📚", badge: allCourses.length },
     { id: "access", label: "Student Course Access", icon: "🔑", badge: overview.enrollments.length },
-    { id: "users", label: "Users & Roles", icon: "👥", badge: overview.users.length },
+    { id: "users", label: "Sub-Admins & Users", icon: "👥", badge: overview.users.length },
     { id: "support", label: "Support Desk", icon: "📩", badge: overview.messages.length }
   ];
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: "#f1f5f9" }}>
-      {/* DEDICATED DARK EXECUTIVE SIDEBAR */}
       <aside
         style={{
           width: "265px",
@@ -1426,7 +1635,6 @@ export function AdminDashboard() {
         </div>
       </aside>
 
-      {/* MAIN ADMIN WORKSPACE */}
       <div style={{ flex: 1, padding: "2rem 2.25rem", overflowX: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem", marginBottom: "1.75rem" }}>
           <div>
@@ -1468,24 +1676,53 @@ export function AdminDashboard() {
         {/* TAB 1: EXECUTIVE INSIGHTS */}
         {activeTab === "overview" && (
           <div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "1.15rem", marginBottom: "2rem" }}>
+            <div style={{ background: "#ffffff", padding: "1.1rem 1.4rem", borderRadius: "14px", border: "1px solid #e2e8f0", marginBottom: "1.35rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
+              <span style={{ fontWeight: 700, color: "#0a2540", fontSize: "0.9rem" }}>
+                📅 Filter Analytics Period:
+              </span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+                {TIMEFRAME_OPTIONS.map((tf) => (
+                  <button
+                    key={tf.id}
+                    type="button"
+                    onClick={() => setAdminTimeframe(tf.id)}
+                    style={{
+                      padding: "0.42rem 0.85rem",
+                      borderRadius: "999px",
+                      border: adminTimeframe === tf.id ? "none" : "1px solid #cbd5e1",
+                      background: adminTimeframe === tf.id ? "#0a2540" : "#f8fafc",
+                      color: adminTimeframe === tf.id ? "#ffffff" : "#334155",
+                      fontWeight: 700,
+                      fontSize: "0.8rem",
+                      cursor: "pointer"
+                    }}
+                  >
+                    {tf.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "1.15rem", marginBottom: "1.75rem" }}>
               <div style={{ background: "#ffffff", padding: "1.4rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>TOTAL REVENUE GENERATED</div>
+                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>
+                  REVENUE ({TIMEFRAME_OPTIONS.find((t) => t.id === adminTimeframe)?.label.toUpperCase()})
+                </div>
                 <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "#0a2540", margin: "0.3rem 0" }}>
                   ₦{totalRevenueGenerated.toLocaleString()}
                 </div>
                 <div style={{ fontSize: "0.78rem", color: "#16a34a", fontWeight: 600 }}>
-                  {overview.enrollments.length} Active Enrollment(s)
+                  {filteredAdminEnrollments.length} Enrollment(s) in Period
                 </div>
               </div>
 
               <div style={{ background: "#ffffff", padding: "1.4rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>REGISTERED USERS</div>
+                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>REGISTERED USERS & TEAM</div>
                 <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "#0a2540", margin: "0.3rem 0" }}>
                   {overview.users.length}
                 </div>
                 <div style={{ fontSize: "0.78rem", color: "#475569" }}>
-                  {studentUsers.length} Students • {instructorCount} Instructors
+                  {studentUsers.length} Students • {instructorCount} Tutors • {adminTeamCount} Admins
                 </div>
               </div>
 
@@ -1507,6 +1744,41 @@ export function AdminDashboard() {
                 <div style={{ fontSize: "0.78rem", color: "#d97706", fontWeight: 600 }}>
                   {overview.messages.length - resolvedTicketIds.length} Open Ticket(s)
                 </div>
+              </div>
+            </div>
+
+            <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0", marginBottom: "1.75rem" }}>
+              <h3 style={{ color: "#0a2540", marginBottom: "1rem" }}>
+                Platform Revenue & Student Sign-Ups ({TIMEFRAME_OPTIONS.find((t) => t.id === adminTimeframe)?.label})
+              </h3>
+              <div style={{ display: "grid", gridTemplateColumns: `repeat(${adminChartData.length}, 1fr)`, gap: "0.75rem", alignItems: "end", height: "200px", padding: "1rem 0.5rem 0", borderBottom: "2px solid #e2e8f0" }}>
+                {adminChartData.map((bar, idx) => {
+                  const heightPct = bar.revenue > 0 ? Math.max(14, Math.round((bar.revenue / maxAdminChartRevenue) * 100)) : 6;
+                  return (
+                    <div key={idx} style={{ display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }}>
+                      <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#0a2540", marginBottom: "0.3rem" }}>
+                        {bar.revenue > 0 ? `₦${(bar.revenue / 1000).toFixed(0)}k` : "₦0"}
+                      </span>
+                      <div
+                        title={`${bar.label}: ${bar.students} student(s) • ₦${bar.revenue.toLocaleString()}`}
+                        style={{
+                          width: "100%",
+                          maxWidth: "48px",
+                          height: `${heightPct}%`,
+                          background: bar.revenue > 0 ? "linear-gradient(180deg, #f59e0b 0%, #0a2540 100%)" : "#e2e8f0",
+                          borderRadius: "8px 8px 0 0",
+                          transition: "height 0.3s ease"
+                        }}
+                      />
+                      <span style={{ fontSize: "0.7rem", color: "#64748b", marginTop: "0.35rem" }}>{bar.students} std</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: `repeat(${adminChartData.length}, 1fr)`, gap: "0.75rem", textAlign: "center", marginTop: "0.45rem" }}>
+                {adminChartData.map((bar, idx) => (
+                  <div key={idx} style={{ fontSize: "0.75rem", fontWeight: 600, color: "#475569" }}>{bar.label}</div>
+                ))}
               </div>
             </div>
 
@@ -1533,16 +1805,16 @@ export function AdminDashboard() {
               <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
                 <h3 style={{ marginBottom: "1rem", color: "#0a2540" }}>Quick Administrative Controls</h3>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                  <button type="button" onClick={() => setActiveTab("users")} className="btn-outline" style={{ justifyContent: "space-between" }}>
+                    <span>🛡️ Add Sub-Admin (Support, Operations Manager)</span>
+                    <span>→</span>
+                  </button>
                   <button type="button" onClick={() => setActiveTab("courses")} className="btn-outline" style={{ justifyContent: "space-between" }}>
                     <span>📚 Upload Course or Edit Instructor Name</span>
                     <span>→</span>
                   </button>
                   <button type="button" onClick={() => setActiveTab("access")} className="btn-outline" style={{ justifyContent: "space-between" }}>
                     <span>🔑 Grant or Monitor Student Course Access</span>
-                    <span>→</span>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab("users")} className="btn-outline" style={{ justifyContent: "space-between" }}>
-                    <span>👥 Manage Users & Roles</span>
                     <span>→</span>
                   </button>
                   <button type="button" onClick={() => setActiveTab("support")} className="btn-outline" style={{ justifyContent: "space-between" }}>
@@ -1555,7 +1827,7 @@ export function AdminDashboard() {
           </div>
         )}
 
-        {/* TAB 2: UPLOAD & EDIT COURSES (INCLUDING INSTRUCTOR NAME ASSIGNMENT) */}
+        {/* TAB 2: UPLOAD & EDIT COURSES */}
         {activeTab === "courses" && (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.75rem", alignItems: "start" }}>
             <form
@@ -1791,74 +2063,162 @@ export function AdminDashboard() {
           </div>
         )}
 
-        {/* TAB 4: USERS & ROLES */}
+        {/* TAB 4: SUB-ADMIN TEAM CREATOR & USER ROLES */}
         {activeTab === "users" && (
-          <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem", marginBottom: "1.25rem" }}>
-              <input
-                type="text"
-                placeholder="Search user by name or email..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ padding: "0.65rem 0.9rem", borderRadius: "8px", border: "1px solid #cbd5e1", minWidth: "260px" }}
-              />
-              <div style={{ display: "flex", gap: "0.5rem" }}>
-                {["all", "student", "instructor", "admin"].map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    className={roleFilter === r ? "filter-btn active" : "filter-btn"}
-                    onClick={() => setRoleFilter(r)}
-                  >
-                    {r.toUpperCase()}
-                  </button>
-                ))}
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
+            {/* Add Sub-Admin / Operations Staff Card */}
+            <form
+              onSubmit={handleCreateSubAdmin}
+              style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}
+            >
+              <div style={{ marginBottom: "1rem" }}>
+                <span className="course-badge">ADMIN TEAM & DELEGATION</span>
+                <h3 style={{ marginTop: "0.35rem", color: "#0a2540" }}>
+                  🛡️ Add New Sub-Admin (Customer Support, Operations Manager, Finance)
+                </h3>
+                <p style={{ fontSize: "0.86rem", color: "#64748b" }}>
+                  Create dedicated admin team accounts so your staff can log in at <strong>/admin-login</strong> to help manage students, courses, and support tickets.
+                </p>
               </div>
-            </div>
 
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9rem" }}>
-                <thead>
-                  <tr style={{ background: "#f8fafc", borderBottom: "2px solid #e2e8f0", textAlign: "left" }}>
-                    <th style={{ padding: "0.75rem" }}>Full Name</th>
-                    <th style={{ padding: "0.75rem" }}>Email Address</th>
-                    <th style={{ padding: "0.75rem" }}>Assigned Role</th>
-                    <th style={{ padding: "0.75rem" }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredUsers.map((u) => (
-                    <tr key={u.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                      <td style={{ padding: "0.8rem", fontWeight: 600 }}>{u.full_name}</td>
-                      <td style={{ padding: "0.8rem", color: "#475569" }}>{u.email}</td>
-                      <td style={{ padding: "0.8rem" }}>
-                        <select
-                          value={u.role}
-                          onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                          style={{ padding: "0.4rem 0.6rem", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 600 }}
-                        >
-                          <option value="student">Student</option>
-                          <option value="instructor">Instructor</option>
-                          <option value="admin">Admin</option>
-                        </select>
-                      </td>
-                      <td style={{ padding: "0.8rem" }}>
-                        {u.role !== "admin" ? (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveUser(u)}
-                            style={{ padding: "0.4rem 0.75rem", borderRadius: "6px", border: "1px solid #fca5a5", background: "#fef2f2", color: "#b91c1c", fontWeight: 600, cursor: "pointer" }}
-                          >
-                            Remove User
-                          </button>
-                        ) : (
-                          <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Protected Admin</span>
-                        )}
-                      </td>
-                    </tr>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "0.9rem", alignItems: "end" }}>
+                <div>
+                  <label style={{ display: "block", fontWeight: 600, fontSize: "0.85rem", marginBottom: "0.3rem" }}>Staff Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={subAdminName}
+                    onChange={(e) => setSubAdminName(e.target.value)}
+                    placeholder="e.g., Chidinma Okafor"
+                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontWeight: 600, fontSize: "0.85rem", marginBottom: "0.3rem" }}>Work Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={subAdminEmail}
+                    onChange={(e) => setSubAdminEmail(e.target.value)}
+                    placeholder="support@skillshub.ng"
+                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontWeight: 600, fontSize: "0.85rem", marginBottom: "0.3rem" }}>Department / Sub-Admin Role *</label>
+                  <select
+                    value={subAdminRoleTitle}
+                    onChange={(e) => setSubAdminRoleTitle(e.target.value)}
+                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  >
+                    <option value="Customer Support Lead">Customer Support Lead</option>
+                    <option value="Operations Manager">Operations Manager</option>
+                    <option value="Course & Curriculum Manager">Course & Curriculum Manager</option>
+                    <option value="Finance & Admissions Officer">Finance & Admissions Officer</option>
+                    <option value="Quality Assurance & Compliance">Quality Assurance & Compliance</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontWeight: 600, fontSize: "0.85rem", marginBottom: "0.3rem" }}>Temporary Password *</label>
+                  <input
+                    type="password"
+                    required
+                    value={subAdminPassword}
+                    onChange={(e) => setSubAdminPassword(e.target.value)}
+                    placeholder="Create login password"
+                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                  />
+                </div>
+
+                <button type="submit" disabled={creatingSubAdmin} className="btn-primary" style={{ padding: "0.68rem 1rem" }}>
+                  {creatingSubAdmin ? "Adding..." : "+ Create Sub-Admin"}
+                </button>
+              </div>
+            </form>
+
+            {/* All Platform Users & Sub-Admins Directory */}
+            <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem", marginBottom: "1.25rem" }}>
+                <input
+                  type="text"
+                  placeholder="Search by name, email, or staff role..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  style={{ padding: "0.65rem 0.9rem", borderRadius: "8px", border: "1px solid #cbd5e1", minWidth: "260px" }}
+                />
+                <div style={{ display: "flex", gap: "0.5rem" }}>
+                  {["all", "admin", "instructor", "student"].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className={roleFilter === r ? "filter-btn active" : "filter-btn"}
+                      onClick={() => setRoleFilter(r)}
+                    >
+                      {r === "admin" ? "ADMINS & STAFF" : r.toUpperCase()}
+                    </button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
+
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9rem" }}>
+                  <thead>
+                    <tr style={{ background: "#f8fafc", borderBottom: "2px solid #e2e8f0", textAlign: "left" }}>
+                      <th style={{ padding: "0.75rem" }}>Full Name</th>
+                      <th style={{ padding: "0.75rem" }}>Email Address</th>
+                      <th style={{ padding: "0.75rem" }}>Designation / Department</th>
+                      <th style={{ padding: "0.75rem" }}>System Role</th>
+                      <th style={{ padding: "0.75rem" }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredUsers.map((u) => (
+                      <tr key={u.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                        <td style={{ padding: "0.8rem", fontWeight: 600 }}>{u.full_name}</td>
+                        <td style={{ padding: "0.8rem", color: "#475569" }}>{u.email}</td>
+                        <td style={{ padding: "0.8rem" }}>
+                          {u.role === "admin" ? (
+                            <span className="course-badge" style={{ background: "#fef3c7", color: "#92400e" }}>
+                              {u.sub_role || "Super Admin"}
+                            </span>
+                          ) : (
+                            <span style={{ color: "#64748b", fontSize: "0.83rem" }}>
+                              {u.role === "instructor" ? "Course Faculty" : "Enrolled Learner"}
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ padding: "0.8rem" }}>
+                          <select
+                            value={u.role}
+                            onChange={(e) => handleRoleChange(u.id, e.target.value, e.target.value === "admin" ? "Sub-Admin" : null)}
+                            style={{ padding: "0.4rem 0.6rem", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 600 }}
+                          >
+                            <option value="student">Student</option>
+                            <option value="instructor">Instructor</option>
+                            <option value="admin">Admin / Sub-Admin</option>
+                          </select>
+                        </td>
+                        <td style={{ padding: "0.8rem" }}>
+                          {u.email !== savedAdmin.email ? (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveUser(u)}
+                              style={{ padding: "0.4rem 0.75rem", borderRadius: "6px", border: "1px solid #fca5a5", background: "#fef2f2", color: "#b91c1c", fontWeight: 600, cursor: "pointer" }}
+                            >
+                              Remove
+                            </button>
+                          ) : (
+                            <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Current Session</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
