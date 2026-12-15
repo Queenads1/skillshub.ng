@@ -15,11 +15,15 @@ function AppLayout() {
   const location = useLocation();
   const path = location.pathname;
 
-  // Hide public Navbar on the dedicated Admin Portal (and Admin Login)
-  const isAdminRoute = path.startsWith("/admin-dashboard") || path.startsWith("/admin-login");
+  // Hide public marketing Navbar inside private portals & course player
+  const isPortalRoute =
+    path.startsWith("/admin-dashboard") ||
+    path.startsWith("/admin-login") ||
+    path.startsWith("/student-dashboard") ||
+    path.startsWith("/instructor-dashboard") ||
+    path.startsWith("/learn/");
 
-  // Show Footer ONLY on public informational/catalog pages (Home, About, Courses, Course Details)
-  // Hidden on Support (/contact), Login/Register, Player, and all Dashboards
+  // Show Footer ONLY on public marketing & catalog pages
   const showFooter =
     path === "/" ||
     path === "/about" ||
@@ -28,7 +32,7 @@ function AppLayout() {
 
   return (
     <>
-      {!isAdminRoute && <Navbar />}
+      {!isPortalRoute && <Navbar />}
       <Routes>
         {/* Public Pages */}
         <Route path="/" element={<Home />} />
