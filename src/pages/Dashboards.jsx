@@ -54,10 +54,190 @@ export function StudentDashboard() {
     navigate("/login");
   };
 
+  // Mark Course 100% Complete (Persists to Aiven MySQL & Unlocks Certificate)
+  const handleMarkCourseComplete = async (enrollmentId) => {
+    try {
+      await fetch(`${API_BASE_URL}/enrollments/${enrollmentId}/progress`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ progress: 100 })
+      });
+    } catch {
+      // Fall back to immediate state update
+    }
+    setEnrollments((prev) =>
+      prev.map((item) => (item.id === enrollmentId ? { ...item, progress: 100 } : item))
+    );
+    setActiveSection("certificates");
+  };
+
+  // Generate & Download / Print Official SkillsHub.ng Certificate
+  const handleDownloadCertificate = (courseItem) => {
+    const studentName = savedUser.fullName || "SkillsHub Learner";
+    const certCode = `SHNG-CERT-${new Date().getFullYear()}-${String(courseItem.id).padStart(4, "0")}`;
+    const issueDate = new Date().toLocaleDateString("en-NG", {
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    });
+
+    const certWindow = window.open("", "_blank", "width=950,height=700");
+    if (!certWindow) return;
+
+    certWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Certificate - ${courseItem.title}</title>
+          <style>
+            @page { size: landscape; margin: 0; }
+            body {
+              margin: 0;
+              padding: 28px;
+              font-family: 'Georgia', serif;
+              background: #f8fafc;
+              display: flex;
+              justify-content: center;
+              align-items: center;
+              min-height: 100vh;
+              box-sizing: border-box;
+            }
+            .cert-frame {
+              width: 900px;
+              background: #ffffff;
+              border: 12px solid #0a2540;
+              outline: 4px solid #f59e0b;
+              outline-offset: -20px;
+              padding: 48px 56px;
+              text-align: center;
+              box-sizing: border-box;
+              box-shadow: 0 20px 45px rgba(10, 37, 64, 0.14);
+            }
+            .brand {
+              font-family: 'Segoe UI', Arial, sans-serif;
+              font-size: 24px;
+              font-weight: 800;
+              color: #0a2540;
+              letter-spacing: 1px;
+            }
+            .brand span { color: #d97706; }
+            .subtitle {
+              font-family: 'Segoe UI', Arial, sans-serif;
+              font-size: 13px;
+              text-transform: uppercase;
+              letter-spacing: 3px;
+              color: #64748b;
+              margin-top: 6px;
+            }
+            h1 {
+              font-size: 40px;
+              color: #0a2540;
+              margin: 22px 0 10px;
+              letter-spacing: 2px;
+            }
+            .present {
+              font-size: 16px;
+              color: #475569;
+              font-style: italic;
+            }
+            .recipient {
+              font-size: 34px;
+              font-weight: bold;
+              color: #d97706;
+              border-bottom: 2px solid #cbd5e1;
+              display: inline-block;
+              padding: 8px 36px;
+              margin: 14px 0 18px;
+            }
+            .course-title {
+              font-family: 'Segoe UI', Arial, sans-serif;
+              font-size: 22px;
+              font-weight: 700;
+              color: #0a2540;
+              margin: 10px 0 6px;
+            }
+            .track {
+              font-family: 'Segoe UI', Arial, sans-serif;
+              font-size: 14px;
+              color: #475569;
+              margin-bottom: 34px;
+            }
+            .footer-row {
+              display: flex;
+              justify-content: space-between;
+              align-items: flex-end;
+              margin-top: 28px;
+              padding-top: 18px;
+              border-top: 1px solid #e2e8f0;
+              font-family: 'Segoe UI', Arial, sans-serif;
+              font-size: 13px;
+              color: #334155;
+            }
+            .sig-line {
+              border-top: 1.5px solid #0a2540;
+              padding-top: 6px;
+              width: 210px;
+              font-weight: 700;
+            }
+            .seal {
+              background: #0a2540;
+              color: #fbbf24;
+              border: 2px solid #f59e0b;
+              border-radius: 50%;
+              width: 82px;
+              height: 82px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-weight: 800;
+              font-size: 11px;
+              line-height: 1.25;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="cert-frame">
+            <div class="brand">SkillsHub<span>.ng</span></div>
+            <div class="subtitle">Nigeria's Practical Business & Digital Skills Academy</div>
+            <h1>CERTIFICATE OF COMPLETION</h1>
+            <div class="present">This is proudly presented to</div>
+            <div class="recipient">${studentName}</div>
+            <div class="present">for successfully completing 100% of the practical curriculum in</div>
+            <div class="course-title">${courseItem.title}</div>
+            <div class="track">Specialization Track: ${courseItem.category} • Instructor: ${courseItem.instructor_name || "SkillsHub.ng Faculty"}</div>
+            <div class="footer-row">
+              <div class="sig-line">
+                ${courseItem.instructor_name || "Lead Faculty"}<br/>
+                <span style="font-weight:400;color:#64748b;">Course Instructor</span>
+              </div>
+              <div class="seal">VERIFIED<br/>SKILLSHUB<br/>2026</div>
+              <div class="sig-line">
+                Date: ${issueDate}<br/>
+                <span style="font-weight:400;color:#64748b;">ID: ${certCode}</span>
+              </div>
+            </div>
+          </div>
+          <script>
+            window.onload = function() { window.print(); };
+          </script>
+        </body>
+      </html>
+    `);
+    certWindow.document.close();
+  };
+
+  const completedCourses = enrollments.filter((e) => Number(e.progress) >= 100);
+  const avgCompletion =
+    enrollments.length > 0
+      ? Math.round(
+          enrollments.reduce((sum, e) => sum + Number(e.progress || 0), 0) / enrollments.length
+        )
+      : 0;
+
   const navItems = [
     { id: "my-learning", label: "My Learning", icon: "🎓", count: enrollments.length },
     { id: "explore", label: "Explore Catalog", icon: "🧭" },
-    { id: "certificates", label: "Certificates & Badges", icon: "🏆" },
+    { id: "certificates", label: "Certificates & Badges", icon: "🏆", count: completedCourses.length },
     { id: "receipts", label: "Billing & Receipts", icon: "🧾" }
   ];
 
@@ -215,19 +395,19 @@ export function StudentDashboard() {
           <div style={{ background: "#ffffff", padding: "1.25rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
             <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>AVERAGE COMPLETION</div>
             <div style={{ fontSize: "1.65rem", fontWeight: 800, color: "#16a34a", marginTop: "0.2rem" }}>
-              {enrollments.length > 0 ? "65%" : "0%"}
+              {avgCompletion}%
             </div>
           </div>
           <div style={{ background: "#ffffff", padding: "1.25rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
             <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>CERTIFICATES EARNED</div>
             <div style={{ fontSize: "1.65rem", fontWeight: 800, color: "#d97706", marginTop: "0.2rem" }}>
-              {enrollments.length > 0 ? 1 : 0}
+              {completedCourses.length}
             </div>
           </div>
           <div style={{ background: "#ffffff", padding: "1.25rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
             <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>LEARNING STATUS</div>
             <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#0a2540", marginTop: "0.45rem" }}>
-              {enrollments.length > 0 ? "🔥 On Track" : "Ready to Start"}
+              {completedCourses.length > 0 ? "🏆 Certified" : enrollments.length > 0 ? "🔥 In Progress" : "Ready to Start"}
             </div>
           </div>
         </div>
@@ -250,12 +430,13 @@ export function StudentDashboard() {
               </div>
             ) : (
               <div className="course-grid">
-                {enrollments.map((item, idx) => {
-                  const pct = Math.min(100, 45 + idx * 25);
+                {enrollments.map((item) => {
+                  const pct = Math.min(100, Number(item.progress || 0));
+                  const isDone = pct >= 100;
                   return (
                     <div key={item.id} style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                       <div>
-                        <span className="course-badge">{item.category} • UNLOCKED</span>
+                        <span className="course-badge">{item.category} • {isDone ? "COMPLETED" : "UNLOCKED"}</span>
                         <h3 style={{ marginTop: "0.4rem" }}>{item.title}</h3>
                         <p style={{ fontSize: "0.86rem", color: "#64748b", marginTop: "0.2rem" }}>
                           Instructor: <strong>{item.instructor_name}</strong>
@@ -267,15 +448,34 @@ export function StudentDashboard() {
                             <strong>{pct}%</strong>
                           </div>
                           <div style={{ height: "7px", background: "#e2e8f0", borderRadius: "999px", overflow: "hidden" }}>
-                            <div style={{ width: `${pct}%`, height: "100%", background: "#16a34a" }} />
+                            <div style={{ width: `${pct}%`, height: "100%", background: isDone ? "#16a34a" : "#f59e0b" }} />
                           </div>
                         </div>
                       </div>
 
-                      <div style={{ marginTop: "1.25rem" }}>
+                      <div style={{ marginTop: "1.25rem", display: "flex", flexDirection: "column", gap: "0.55rem" }}>
                         <Link to={`/learn/${item.course_id}`} className="btn-gold" style={{ width: "100%", textAlign: "center" }}>
-                          ▶ Resume HD Lesson
+                          ▶ Watch HD Lesson
                         </Link>
+                        {isDone ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadCertificate(item)}
+                            className="btn-primary"
+                            style={{ width: "100%", background: "#16a34a" }}
+                          >
+                            🏆 Download Certificate (PDF)
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleMarkCourseComplete(item.id)}
+                            className="btn-outline"
+                            style={{ width: "100%", fontSize: "0.84rem" }}
+                          >
+                            ✓ Mark 100% Complete & Unlock Certificate
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -314,11 +514,57 @@ export function StudentDashboard() {
 
         {/* SECTION 3: CERTIFICATES */}
         {activeSection === "certificates" && (
-          <div style={{ background: "#ffffff", padding: "2rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-            <h3>Verified SkillsHub.ng Certificates</h3>
-            <p style={{ color: "#64748b", marginTop: "0.35rem" }}>
-              Complete 100% of any enrolled course to download your verifiable certificate of completion for LinkedIn and employers.
+          <div>
+            <h2 style={{ marginBottom: "0.5rem", color: "#0a2540" }}>Verified SkillsHub.ng Certificates ({completedCourses.length})</h2>
+            <p style={{ color: "#64748b", marginBottom: "1.5rem" }}>
+              Complete 100% of any enrolled course to generate and download your official gold-seal SkillsHub.ng Certificate of Completion.
             </p>
+
+            {completedCourses.length === 0 ? (
+              <div style={{ background: "#ffffff", padding: "2rem", borderRadius: "14px", border: "1px solid #e2e8f0", textAlign: "center" }}>
+                <h3>No completed courses yet</h3>
+                <p style={{ color: "#64748b", margin: "0.5rem auto 1.25rem", maxWidth: "460px" }}>
+                  Go to <strong>My Learning</strong>, watch your course lessons, and click <strong>"Mark 100% Complete"</strong> to unlock your downloadable certificate immediately.
+                </p>
+                <button type="button" onClick={() => setActiveSection("my-learning")} className="btn-primary">
+                  Go to My Learning →
+                </button>
+              </div>
+            ) : (
+              <div className="course-grid">
+                {completedCourses.map((cert) => (
+                  <div
+                    key={cert.id}
+                    style={{
+                      background: "#ffffff",
+                      padding: "1.6rem",
+                      borderRadius: "14px",
+                      border: "2px solid #f59e0b",
+                      boxShadow: "0 10px 25px rgba(10,37,64,0.06)"
+                    }}
+                  >
+                    <span className="course-badge" style={{ background: "#dcfce7", color: "#166534" }}>
+                      🏆 VERIFIED CERTIFICATE READY
+                    </span>
+                    <h3 style={{ marginTop: "0.5rem", color: "#0a2540" }}>{cert.title}</h3>
+                    <p style={{ fontSize: "0.86rem", color: "#475569", margin: "0.35rem 0" }}>
+                      Recipient: <strong>{savedUser.fullName || "Learner"}</strong>
+                    </p>
+                    <p style={{ fontSize: "0.82rem", color: "#64748b" }}>
+                      Instructor: {cert.instructor_name} • Certificate ID: <strong>SHNG-CERT-{new Date().getFullYear()}-{String(cert.id).padStart(4, "0")}</strong>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadCertificate(cert)}
+                      className="btn-gold"
+                      style={{ width: "100%", marginTop: "1.1rem" }}
+                    >
+                      ⬇ Download / Print Certificate (PDF)
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

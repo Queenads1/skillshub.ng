@@ -156,6 +156,20 @@ router.get("/enrollments/my", verifyToken, async (req, res) => {
   }
 });
 
+// 6b. PUT /api/enrollments/:id/progress (Student updates course completion % to unlock Certificate)
+router.put("/enrollments/:id/progress", verifyToken, async (req, res) => {
+  try {
+    const progress = Math.min(100, Math.max(0, Number(req.body.progress) || 100));
+    await db.query(
+      "UPDATE enrollments SET progress = ? WHERE id = ? AND student_id = ?",
+      [progress, req.params.id, req.user.id]
+    );
+    res.json({ id: Number(req.params.id), progress, message: "Course progress updated!" });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to update course progress.", error: err.message });
+  }
+});
+
 // 7. POST /api/support (Submit support message)
 router.post("/support", async (req, res) => {
   try {
