@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { mockCourses } from "../data/mockCourses";
 
-const API_BASE_URL = import.meta.env.vite_api_url || import.meta.env.vite_api_url || "http://localhost:5000/api";
+const API_BASE_URL = import.meta.env.vite_api_url || import.meta.env.vite_api_url || "https://skillshub-ng.onrender.com/api";
 
 // Helper to convert standard YouTube watch URLs into embeddable URLs
 function getEmbedVideoUrl(url) {

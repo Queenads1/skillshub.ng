@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 
 // Backend API Base URL for SkillsHub.ng (Port 5000)
-// const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+// const API_BASE_URL = import.meta.env.VITE_API_URL || "https://skillshub-ng.onrender.com/api";
 
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL = "https://skillshub-ng.onrender.com/api";
 
 // 1. Public Portal Login (Students & Instructors Only)
 export function Login() {
