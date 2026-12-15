@@ -72,7 +72,7 @@ export function StudentDashboard() {
   };
 
   // Generate & Download / Print Official SkillsHub.ng Certificate with Official Signature
-  const handleDownloadCertificate = (courseItem) => {
+  const handleDownloadCertificate = async (courseItem) => {
     const studentName = savedUser.fullName || "SkillsHub Learner";
     const signerName = courseItem.instructor_name || "Queen Corporate Services";
     const certCode = `SHNG-CERT-${new Date().getFullYear()}-${String(courseItem.id).padStart(4, "0")}`;
@@ -81,10 +81,30 @@ export function StudentDashboard() {
       month: "long",
       day: "numeric"
     });
-    const signatureImgUrl = `${window.location.origin}/signature.png`;
+
+    // Preload /signature.png into a Data URL so about:blank print preview renders it 100% reliably
+    let embeddedSignatureDataUrl = "";
+    try {
+      const sigRes = await fetch("/signature.png", { cache: "no-store" });
+      if (sigRes.ok) {
+        const blob = await sigRes.blob();
+        embeddedSignatureDataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result || "");
+          reader.onerror = () => resolve("");
+          reader.readAsDataURL(blob);
+        });
+      }
+    } catch {
+      embeddedSignatureDataUrl = "";
+    }
 
     const certWindow = window.open("", "_blank", "width=950,height=700");
     if (!certWindow) return;
+
+    const leftSignatureMarkup = embeddedSignatureDataUrl
+      ? `<img src="${embeddedSignatureDataUrl}" alt="Authorized Signature" class="sig-img" />`
+      : `<div class="cursive-sig">${signerName}</div>`;
 
     certWindow.document.write(`
       <!DOCTYPE html>
@@ -176,7 +196,7 @@ export function StudentDashboard() {
               color: #334155;
             }
             .sig-block {
-              width: 240px;
+              width: 250px;
               text-align: center;
             }
             .cursive-sig {
@@ -188,10 +208,24 @@ export function StudentDashboard() {
               transform: rotate(-2deg);
             }
             .sig-img {
-              max-height: 46px;
-              max-width: 180px;
-              margin-bottom: 4px;
+              max-height: 52px;
+              max-width: 195px;
+              margin: 0 auto 4px;
+              display: block;
               object-fit: contain;
+            }
+            .registrar-stamp {
+              display: inline-block;
+              border: 1.5px solid #0a2540;
+              color: #0a2540;
+              font-size: 10px;
+              font-weight: 800;
+              letter-spacing: 1.5px;
+              padding: 5px 12px;
+              border-radius: 4px;
+              margin-bottom: 8px;
+              text-transform: uppercase;
+              background: #f8fafc;
             }
             .sig-line {
               border-top: 1.5px solid #0a2540;
@@ -211,6 +245,8 @@ export function StudentDashboard() {
               font-weight: 800;
               font-size: 11px;
               line-height: 1.25;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
             }
           </style>
         </head>
@@ -226,13 +262,7 @@ export function StudentDashboard() {
             <div class="track">Specialization Track: ${courseItem.category} • Faculty: ${signerName}</div>
             <div class="footer-row">
               <div class="sig-block">
-                <img
-                  src="${signatureImgUrl}"
-                  alt="Authorized Signature"
-                  class="sig-img"
-                  onerror="this.style.display='none'; document.getElementById('fallback-sig').style.display='block';"
-                />
-                <div id="fallback-sig" class="cursive-sig" style="display:block;">${signerName}</div>
+                ${leftSignatureMarkup}
                 <div class="sig-line">
                   ${signerName}<br/>
                   <span style="font-weight:400;color:#64748b;">Lead Faculty & Director, SkillsHub.ng</span>
@@ -240,21 +270,17 @@ export function StudentDashboard() {
               </div>
               <div class="seal">VERIFIED<br/>SKILLSHUB<br/>2026</div>
               <div class="sig-block">
-                <div style="height: 36px;"></div>
+                <div class="registrar-stamp">✓ ACADEMIC REGISTRAR VERIFIED</div>
                 <div class="sig-line">
-                  Date: ${issueDate}<br/>
-                  <span style="font-weight:400;color:#64748b;">ID: ${certCode}</span>
+                  Issued: ${issueDate}<br/>
+                  <span style="font-weight:400;color:#64748b;">Credential ID: ${certCode}</span>
                 </div>
               </div>
             </div>
           </div>
           <script>
             window.onload = function() {
-              var img = document.querySelector('.sig-img');
-              if (img && img.complete && img.naturalWidth > 0) {
-                document.getElementById('fallback-sig').style.display = 'none';
-              }
-              window.print();
+              setTimeout(function() { window.print(); }, 250);
             };
           </script>
         </body>
