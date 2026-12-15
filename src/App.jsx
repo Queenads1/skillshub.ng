@@ -75,6 +75,7 @@ function AppLayout() {
             </ProtectedRoute>
           }
         />
+        <Route path="*" element={<Home />} />
       </Routes>
       {showFooter && <Footer />}
     </>

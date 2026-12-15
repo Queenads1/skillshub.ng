@@ -417,4 +417,45 @@ router.delete("/support/:id", verifyToken, authorizeRoles("admin"), async (req, 
   }
 });
 
+// 14. PUT /api/auth/profile (Any authenticated user updates full name & profile picture)
+router.put("/auth/profile", verifyToken, async (req, res) => {
+  try {
+    const { fullName, avatarUrl } = req.body;
+    if (!fullName || !fullName.trim()) {
+      return res.status(400).json({ message: "Full name is required." });
+    }
+
+    await ensureSubRoleColumn();
+    const [cols] = await db.query("SHOW COLUMNS FROM users");
+    if (!cols.map((c) => c.Field).includes("avatar_url")) {
+      await db.query("ALTER TABLE users ADD COLUMN avatar_url LONGTEXT DEFAULT NULL");
+    }
+
+    await db.query(
+      "UPDATE users SET full_name = ?, avatar_url = ? WHERE id = ?",
+      [fullName.trim(), avatarUrl || null, req.user.id]
+    );
+
+    const [updatedRows] = await db.query(
+      "SELECT id, full_name, email, role, sub_role, avatar_url FROM users WHERE id = ?",
+      [req.user.id]
+    );
+    const updated = updatedRows[0] || {};
+
+    res.json({
+      message: "Profile updated successfully!",
+      user: {
+        id: updated.id || req.user.id,
+        fullName: updated.full_name || fullName.trim(),
+        email: updated.email || req.user.email,
+        role: updated.role || req.user.role,
+        subRole: updated.sub_role || null,
+        avatarUrl: updated.avatar_url || avatarUrl || ""
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to update profile.", error: err.message });
+  }
+});
+
 module.exports = router;

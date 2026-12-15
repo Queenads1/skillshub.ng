@@ -66,12 +66,157 @@ function buildChartBuckets(records, timeframeId) {
   return buckets;
 }
 
+// Reusable Profile Editor with Photo Upload / URL for Students & Instructors
+function ProfileEditorPanel({ currentUser, onSaved }) {
+  const [fullName, setFullName] = useState(currentUser.fullName || "");
+  const [avatarUrl, setAvatarUrl] = useState(currentUser.avatarUrl || "");
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState("");
+
+  const handlePhotoFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1.5 * 1024 * 1024) {
+      setFeedback("Please choose an image smaller than 1.5MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setAvatarUrl(String(reader.result || ""));
+      setFeedback("Photo selected — click 'Save Profile Changes' to apply.");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setFeedback("");
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/profile`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ fullName, avatarUrl })
+      });
+      const data = await res.json();
+      const updatedUser = {
+        ...currentUser,
+        fullName: data.user?.fullName || fullName,
+        avatarUrl: data.user?.avatarUrl ?? avatarUrl
+      };
+      localStorage.setItem("skillshub_user", JSON.stringify(updatedUser));
+      onSaved(updatedUser);
+      setFeedback(data.message || "Profile & picture updated!");
+    } catch {
+      const updatedUser = { ...currentUser, fullName, avatarUrl };
+      localStorage.setItem("skillshub_user", JSON.stringify(updatedUser));
+      onSaved(updatedUser);
+      setFeedback("Profile updated locally and saved!");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSaveProfile}
+      style={{
+        background: "#ffffff",
+        padding: "1.75rem",
+        borderRadius: "14px",
+        border: "1px solid #e2e8f0",
+        maxWidth: "560px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "1.1rem"
+      }}
+    >
+      <h3 style={{ color: "#0a2540", margin: 0 }}>Edit Profile & Profile Picture</h3>
+
+      <div style={{ display: "flex", alignItems: "center", gap: "1.1rem", flexWrap: "wrap" }}>
+        {avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt="Profile avatar"
+            style={{ width: "76px", height: "76px", borderRadius: "50%", objectFit: "cover", border: "2px solid #f59e0b" }}
+          />
+        ) : (
+          <div
+            style={{
+              width: "76px",
+              height: "76px",
+              borderRadius: "50%",
+              background: "#0a2540",
+              color: "#fbbf24",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: "1.5rem",
+              fontWeight: 800
+            }}
+          >
+            {(fullName || "U").charAt(0).toUpperCase()}
+          </div>
+        )}
+
+        <div style={{ flex: 1 }}>
+          <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+            Upload Profile Picture
+          </label>
+          <input type="file" accept="image/*" onChange={handlePhotoFileChange} />
+          <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.25rem" }}>
+            JPG, PNG, or WebP (max 1.5MB) — or paste an image URL below.
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+          Profile Picture URL (Optional)
+        </label>
+        <input
+          type="url"
+          value={avatarUrl.startsWith("data:") ? "" : avatarUrl}
+          onChange={(e) => setAvatarUrl(e.target.value)}
+          placeholder="https://example.com/your-photo.jpg"
+          style={{ width: "100%", padding: "0.68rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+        />
+      </div>
+
+      <div>
+        <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+          Full Name *
+        </label>
+        <input
+          type="text"
+          required
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          style={{ width: "100%", padding: "0.68rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+        />
+      </div>
+
+      {feedback && (
+        <div style={{ background: "#dcfce7", color: "#166534", padding: "0.65rem 0.85rem", borderRadius: "8px", fontSize: "0.86rem", fontWeight: 600 }}>
+          {feedback}
+        </div>
+      )}
+
+      <button type="submit" disabled={saving} className="btn-primary" style={{ padding: "0.75rem" }}>
+        {saving ? "Saving Profile..." : "Save Profile Changes"}
+      </button>
+    </form>
+  );
+}
+
 // ============================================================================
 // 1. GLOBAL STUDENT LEARNING PORTAL (Coursera / Udemy Experience)
 // ============================================================================
 export function StudentDashboard() {
   const navigate = useNavigate();
-  const savedUser = JSON.parse(localStorage.getItem("skillshub_user") || "{}");
+  const [savedUser, setSavedUser] = useState(() =>
+    JSON.parse(localStorage.getItem("skillshub_user") || "{}")
+  );
   const [enrollments, setEnrollments] = useState([]);
   const [catalogCourses, setCatalogCourses] = useState([]);
   const [activeSection, setActiveSection] = useState("my-learning");
@@ -338,7 +483,8 @@ export function StudentDashboard() {
     { id: "my-learning", label: "My Learning", icon: "🎓", count: enrollments.length },
     { id: "explore", label: "Explore Catalog", icon: "🧭" },
     { id: "certificates", label: "Certificates & Badges", icon: "🏆", count: completedCourses.length },
-    { id: "receipts", label: "Billing & Receipts", icon: "🧾" }
+    { id: "receipts", label: "Billing & Receipts", icon: "🧾" },
+    { id: "profile", label: "Edit Profile", icon: "👤" }
   ];
 
   return (
@@ -411,9 +557,18 @@ export function StudentDashboard() {
         </div>
 
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: "1rem" }}>
-          <div style={{ fontSize: "0.82rem", color: "#cbd5e1", marginBottom: "0.75rem", padding: "0 0.4rem" }}>
-            <strong>{savedUser.fullName || "Learner"}</strong>
-            <div style={{ fontSize: "0.75rem", color: "#94a3b8" }}>{savedUser.email}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", fontSize: "0.82rem", color: "#cbd5e1", marginBottom: "0.75rem", padding: "0 0.25rem" }}>
+            {savedUser.avatarUrl ? (
+              <img src={savedUser.avatarUrl} alt="Avatar" style={{ width: "38px", height: "38px", borderRadius: "50%", objectFit: "cover", border: "1.5px solid #f59e0b" }} />
+            ) : (
+              <div style={{ width: "38px", height: "38px", borderRadius: "50%", background: "#f59e0b", color: "#0a2540", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}>
+                {(savedUser.fullName || "L").charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div style={{ overflow: "hidden" }}>
+              <strong style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{savedUser.fullName || "Learner"}</strong>
+              <div style={{ fontSize: "0.72rem", color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{savedUser.email}</div>
+            </div>
           </div>
           <Link
             to="/contact"
@@ -688,6 +843,10 @@ export function StudentDashboard() {
             )}
           </div>
         )}
+
+        {activeSection === "profile" && (
+          <ProfileEditorPanel currentUser={savedUser} onSaved={setSavedUser} />
+        )}
       </main>
     </div>
   );
@@ -698,7 +857,9 @@ export function StudentDashboard() {
 // ============================================================================
 export function InstructorDashboard() {
   const navigate = useNavigate();
-  const savedUser = JSON.parse(localStorage.getItem("skillshub_user") || "{}");
+  const [savedUser, setSavedUser] = useState(() =>
+    JSON.parse(localStorage.getItem("skillshub_user") || "{}")
+  );
   const [courses, setCourses] = useState([]);
   const [instructorEnrollments, setInstructorEnrollments] = useState([]);
   const [analyticsTimeframe, setAnalyticsTimeframe] = useState("30d");
@@ -779,7 +940,7 @@ export function InstructorDashboard() {
         setStatusMsg(editingId ? "Course updated successfully!" : "New course published with HD video access!");
         resetForm();
       }
-    } catch (err) {
+    } catch {
       setStatusMsg("Unable to reach SkillsHub.ng server. Please try again.");
     } finally {
       setSaving(false);
@@ -824,7 +985,8 @@ export function InstructorDashboard() {
             {[
               { id: "studio", label: "Course Builder", icon: "🎬" },
               { id: "catalog", label: "My Published Courses", icon: "📚", count: courses.length },
-              { id: "earnings", label: "Revenue & Insights", icon: "💰" }
+              { id: "earnings", label: "Revenue & Insights", icon: "💰" },
+              { id: "profile", label: "Edit Profile", icon: "👤" }
             ].map((item) => {
               const active = activeTab === item.id;
               return (
@@ -861,9 +1023,18 @@ export function InstructorDashboard() {
         </div>
 
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: "1rem" }}>
-          <div style={{ fontSize: "0.82rem", color: "#cbd5e1", marginBottom: "0.75rem", padding: "0 0.4rem" }}>
-            <strong>{savedUser.fullName || "Faculty Instructor"}</strong>
-            <div style={{ fontSize: "0.75rem", color: "#94a3b8" }}>{savedUser.email}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", fontSize: "0.82rem", color: "#cbd5e1", marginBottom: "0.75rem", padding: "0 0.25rem" }}>
+            {savedUser.avatarUrl ? (
+              <img src={savedUser.avatarUrl} alt="Avatar" style={{ width: "38px", height: "38px", borderRadius: "50%", objectFit: "cover", border: "1.5px solid #f59e0b" }} />
+            ) : (
+              <div style={{ width: "38px", height: "38px", borderRadius: "50%", background: "#f59e0b", color: "#0a2540", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}>
+                {(savedUser.fullName || "I").charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div style={{ overflow: "hidden" }}>
+              <strong style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{savedUser.fullName || "Faculty Instructor"}</strong>
+              <div style={{ fontSize: "0.72rem", color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{savedUser.email}</div>
+            </div>
           </div>
           <button
             type="button"
@@ -1166,6 +1337,10 @@ export function InstructorDashboard() {
               )}
             </div>
           </div>
+        )}
+
+        {activeTab === "profile" && (
+          <ProfileEditorPanel currentUser={savedUser} onSaved={setSavedUser} />
         )}
       </main>
     </div>
@@ -2105,7 +2280,6 @@ export function AdminDashboard() {
         {/* TAB 4: SUB-ADMIN TEAM CREATOR & USER ROLES */}
         {activeTab === "users" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
-            {/* Add Sub-Admin / Operations Staff Card */}
             <form
               onSubmit={handleCreateSubAdmin}
               style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}
@@ -2178,7 +2352,6 @@ export function AdminDashboard() {
               </div>
             </form>
 
-            {/* All Platform Users & Sub-Admins Directory */}
             <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
               <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem", marginBottom: "1.25rem" }}>
                 <input
