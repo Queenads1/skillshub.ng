@@ -1183,9 +1183,13 @@ export function AdminDashboard() {
     users: [],
     courses: [],
     enrollments: [],
-    messages: []
+    messages: [],
+    subRole: savedAdmin.subRole || "Super Admin",
+    isSuperAdmin: !savedAdmin.subRole || savedAdmin.subRole === "Super Admin"
   });
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState(
+    !savedAdmin.subRole || savedAdmin.subRole === "Super Admin" ? "overview" : "support"
+  );
   const [adminTimeframe, setAdminTimeframe] = useState("30d");
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -1220,12 +1224,25 @@ export function AdminDashboard() {
       });
       if (res.ok) {
         const data = await res.json();
+        const resolvedSubRole = data.subRole || savedAdmin.subRole || "Super Admin";
+        const superFlag = typeof data.isSuperAdmin === "boolean"
+          ? data.isSuperAdmin
+          : !resolvedSubRole || resolvedSubRole === "Super Admin";
+
         setOverview({
           users: data.users || [],
           courses: data.courses || [],
           enrollments: data.enrollments || [],
-          messages: data.messages || []
+          messages: data.messages || [],
+          subRole: resolvedSubRole,
+          isSuperAdmin: superFlag
         });
+
+        if (!superFlag) {
+          setActiveTab((prev) =>
+            prev === "overview" || prev === "users" ? "support" : prev
+          );
+        }
       }
     } catch (err) {
       console.error("Failed to fetch admin overview:", err);
@@ -1517,13 +1534,32 @@ export function AdminDashboard() {
     return matchesRole && matchesSearch;
   });
 
-  const navItems = [
-    { id: "overview", label: "Executive Insights", icon: "📊" },
-    { id: "courses", label: "Upload & Edit Courses", icon: "📚", badge: allCourses.length },
-    { id: "access", label: "Student Course Access", icon: "🔑", badge: overview.enrollments.length },
-    { id: "users", label: "Sub-Admins & Users", icon: "👥", badge: overview.users.length },
-    { id: "support", label: "Support Desk", icon: "📩", badge: overview.messages.length }
+  // Strict Role-Based Navigation Permissions
+  const currentSubRole = overview.subRole || "Super Admin";
+  const isSuperAdmin = overview.isSuperAdmin;
+
+  const canAccessOverview = isSuperAdmin;
+  const canAccessCourses =
+    isSuperAdmin ||
+    currentSubRole === "Operations Manager" ||
+    currentSubRole === "Course & Curriculum Manager";
+  const canAccessStudentEnrollments =
+    isSuperAdmin ||
+    currentSubRole === "Customer Support Lead" ||
+    currentSubRole === "Operations Manager" ||
+    currentSubRole === "Finance & Admissions Officer";
+  const canManageUsersAndSubAdmins = isSuperAdmin;
+  const canAccessSupport = true;
+
+  const allNavItems = [
+    { id: "overview", label: "Executive Insights", icon: "📊", allowed: canAccessOverview },
+    { id: "courses", label: "Upload & Edit Courses", icon: "📚", badge: allCourses.length, allowed: canAccessCourses },
+    { id: "access", label: "Student Course Access", icon: "🔑", badge: overview.enrollments.length, allowed: canAccessStudentEnrollments },
+    { id: "users", label: "Sub-Admins & Users", icon: "👥", badge: overview.users.length, allowed: canManageUsersAndSubAdmins },
+    { id: "support", label: "Support Desk", icon: "📩", badge: overview.messages.length, allowed: canAccessSupport }
   ];
+
+  const navItems = allNavItems.filter((item) => item.allowed);
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: "#f1f5f9" }}>
@@ -1596,7 +1632,10 @@ export function AdminDashboard() {
 
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: "1rem" }}>
           <div style={{ fontSize: "0.8rem", color: "#94a3b8", marginBottom: "0.75rem", padding: "0 0.4rem" }}>
-            Signed in as <strong style={{ color: "#ffffff" }}>{savedAdmin.fullName || "Super Admin"}</strong>
+            Signed in as <strong style={{ color: "#ffffff" }}>{savedAdmin.fullName || "Admin"}</strong>
+            <div style={{ fontSize: "0.72rem", color: "#fbbf24", fontWeight: 700, marginTop: "0.15rem" }}>
+              Role: {currentSubRole}
+            </div>
           </div>
           <Link
             to="/"
