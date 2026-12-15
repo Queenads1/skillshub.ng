@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { mockCourses } from "../data/mockCourses";
-import signatureImg from "../../public/signature.png";
+import signatureImg from "../assets/signature.png";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "https://skillshub-ng.onrender.com/api";
@@ -72,8 +72,8 @@ export function StudentDashboard() {
     setActiveSection("certificates");
   };
 
-  // Generate & Download / Print Official SkillsHub.ng Certificate with Official Signature
-  const handleDownloadCertificate = async (courseItem) => {
+  // Generate & Download / Print Official SkillsHub.ng Certificate with src/assets/signature.png
+  const handleDownloadCertificate = (courseItem) => {
     const studentName = savedUser.fullName || "SkillsHub Learner";
     const signerName = courseItem.instructor_name || "Queen Corporate Services";
     const certCode = `SHNG-CERT-${new Date().getFullYear()}-${String(courseItem.id).padStart(4, "0")}`;
@@ -83,36 +83,14 @@ export function StudentDashboard() {
       day: "numeric"
     });
 
-    // Convert bundled signatureImg into a Base64 Data URL so about:blank print preview renders it 100% reliably
-    let embeddedSignatureDataUrl = "";
-    try {
-      const sigRes = await fetch(signatureImg);
-      if (sigRes.ok) {
-        const blob = await sigRes.blob();
-        if (blob.type.startsWith("image/")) {
-          embeddedSignatureDataUrl = await new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result || "");
-            reader.onerror = () => resolve("");
-            reader.readAsDataURL(blob);
-          });
-        }
-      }
-    } catch {
-      embeddedSignatureDataUrl = "";
-    }
-
     const certWindow = window.open("", "_blank", "width=950,height=700");
     if (!certWindow) return;
-
-    const leftSignatureMarkup = embeddedSignatureDataUrl
-      ? `<img src="${embeddedSignatureDataUrl}" alt="Authorized Signature" class="sig-img" />`
-      : `<div class="cursive-sig">${signerName}</div>`;
 
     certWindow.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
+          <base href="${window.location.origin}/" />
           <title>Certificate - ${courseItem.title}</title>
           <style>
             @page { size: landscape; margin: 0; }
@@ -211,8 +189,8 @@ export function StudentDashboard() {
               transform: rotate(-2deg);
             }
             .sig-img {
-              max-height: 52px;
-              max-width: 195px;
+              max-height: 56px;
+              max-width: 200px;
               margin: 0 auto 4px;
               display: block;
               object-fit: contain;
@@ -265,7 +243,13 @@ export function StudentDashboard() {
             <div class="track">Specialization Track: ${courseItem.category} • Faculty: ${signerName}</div>
             <div class="footer-row">
               <div class="sig-block">
-                ${leftSignatureMarkup}
+                <img
+                  src="${signatureImg}"
+                  alt=""
+                  class="sig-img"
+                  onerror="this.style.display='none'; document.getElementById('fallback-sig').style.display='block';"
+                />
+                <div id="fallback-sig" class="cursive-sig" style="display:none;">${signerName}</div>
                 <div class="sig-line">
                   ${signerName}<br/>
                   <span style="font-weight:400;color:#64748b;">Lead Faculty & Director, SkillsHub.ng</span>
@@ -283,7 +267,7 @@ export function StudentDashboard() {
           </div>
           <script>
             window.onload = function() {
-              setTimeout(function() { window.print(); }, 250);
+              setTimeout(function() { window.print(); }, 350);
             };
           </script>
         </body>
