@@ -1,5 +1,7 @@
 export const API_BASE_URL = "https://skillshub-ng.onrender.com/api" || "http://localhost:5174";
 
+// export const API_BASE_URL2 = "http://localhost:5000/api";
+
 export function getAuthHeaders() {
   const token = localStorage.getItem("skillshub_token");
   return {
