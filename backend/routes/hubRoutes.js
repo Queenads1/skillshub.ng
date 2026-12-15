@@ -5,6 +5,25 @@ const { verifyToken, authorizeRoles } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
+// Middleware: Restrict sensitive actions strictly to Super Admin (not Sub-Admins)
+async function requireSuperAdmin(req, res, next) {
+  try {
+    const [rows] = await db.query("SELECT role, sub_role FROM users WHERE id = ?", [req.user.id]);
+    const user = rows[0];
+    if (!user || user.role !== "admin") {
+      return res.status(403).json({ message: "Admin access required." });
+    }
+    if (user.sub_role && user.sub_role !== "Super Admin") {
+      return res.status(403).json({
+        message: `Access Denied: "${user.sub_role}" accounts cannot perform Super Admin actions.`
+      });
+    }
+    next();
+  } catch (err) {
+    res.status(500).json({ message: "Authorization check failed.", error: err.message });
+  }
+}
+
 // Ensure sub_role column exists on users table for Sub-Admin designations
 async function ensureSubRoleColumn() {
   try {
@@ -87,8 +106,8 @@ router.put("/courses/:id", verifyToken, authorizeRoles("instructor", "admin"), a
   }
 });
 
-// 4. DELETE /api/courses/:id (Admin removes a course)
-router.delete("/courses/:id", verifyToken, authorizeRoles("admin"), async (req, res) => {
+// 4. DELETE /api/courses/:id (Super Admin removes a course)
+router.delete("/courses/:id", verifyToken, authorizeRoles("admin"), requireSuperAdmin, async (req, res) => {
   try {
     await db.query("DELETE FROM enrollments WHERE course_id = ?", [req.params.id]);
     await db.query("DELETE FROM courses WHERE id = ?", [req.params.id]);
@@ -217,39 +236,48 @@ router.post("/support", async (req, res) => {
 
     await db.query(
       "INSERT INTO support_messages (full_name, email, subject, message) VALUES (?, ?, ?, ?)",
-      [fullName || "Learner", email, subject, message]
+      [fullName || "Anonymous", email, subject, message]
     );
 
-    res.status(201).json({ message: "Support message received by SkillsHub.ng!" });
+    res.status(201).json({ message: "Your message has been sent to SkillsHub.ng Support!" });
   } catch (err) {
     res.status(500).json({ message: "Failed to send message.", error: err.message });
   }
 });
 
-// 8. GET /api/admin/overview (Admin views users, courses, enrollments, and support messages)
+// 8. GET /api/admin/overview (Role-filtered overview for Super Admin vs Sub-Admins)
 router.get("/admin/overview", verifyToken, authorizeRoles("admin"), async (req, res) => {
   try {
     await ensureSubRoleColumn();
-    const [users] = await db.query("SELECT id, full_name, email, role, sub_role, created_at FROM users ORDER BY created_at DESC");
+    const [meRows] = await db.query("SELECT sub_role FROM users WHERE id = ?", [req.user.id]);
+    const mySubRole = meRows[0]?.sub_role || "Super Admin";
+    const isSuperAdmin = !mySubRole || mySubRole === "Super Admin";
+
+    const [users] = isSuperAdmin
+      ? await db.query("SELECT id, full_name, email, role, sub_role, created_at FROM users ORDER BY created_at DESC")
+      : await db.query("SELECT id, full_name, email, role, sub_role, created_at FROM users WHERE role = 'student' ORDER BY created_at DESC");
+
     const [courses] = await db.query("SELECT * FROM courses ORDER BY created_at DESC");
     const [enrollments] = await db.query(
-      `SELECT e.id, e.student_id AS user_id, e.course_id, e.progress, e.payment_reference, e.amount_paid, e.enrolled_at,
+      `SELECT e.id, e.student_id AS user_id, e.course_id, e.progress, e.payment_reference,
+              ${isSuperAdmin ? "e.amount_paid," : "0 AS amount_paid,"}
+              e.enrolled_at,
               u.full_name AS student_name, u.email AS student_email,
-              c.title AS course_title, c.price
+              c.title AS course_title ${isSuperAdmin ? ", c.price" : ""}
        FROM enrollments e
        LEFT JOIN users u ON e.student_id = u.id
        LEFT JOIN courses c ON e.course_id = c.id
        ORDER BY e.enrolled_at DESC`
     );
     const [messages] = await db.query("SELECT * FROM support_messages ORDER BY created_at DESC");
-    res.json({ users, courses, enrollments, messages });
+    res.json({ users, courses, enrollments, messages, subRole: mySubRole, isSuperAdmin });
   } catch (err) {
     res.status(500).json({ message: "Failed to load admin overview.", error: err.message });
   }
 });
 
-// 8b. POST /api/admin/sub-admins (Super Admin creates a Sub-Admin: Customer Support, Operations Manager, etc.)
-router.post("/admin/sub-admins", verifyToken, authorizeRoles("admin"), async (req, res) => {
+// 8b. POST /api/admin/sub-admins (Super Admin ONLY creates a Sub-Admin)
+router.post("/admin/sub-admins", verifyToken, authorizeRoles("admin"), requireSuperAdmin, async (req, res) => {
   try {
     const { fullName, email, password, subRole } = req.body;
     if (!fullName || !email || !password) {
@@ -349,8 +377,8 @@ router.delete("/admin/enrollments/:id", verifyToken, authorizeRoles("admin"), as
   }
 });
 
-// 11. PUT /api/admin/users/:id/role (Admin updates a user's role or sub_role)
-router.put("/admin/users/:id/role", verifyToken, authorizeRoles("admin"), async (req, res) => {
+// 11. PUT /api/admin/users/:id/role (Super Admin ONLY updates a user's role or sub_role)
+router.put("/admin/users/:id/role", verifyToken, authorizeRoles("admin"), requireSuperAdmin, async (req, res) => {
   try {
     const { role, subRole } = req.body;
     if (!["student", "instructor", "admin"].includes(role)) {
@@ -368,8 +396,8 @@ router.put("/admin/users/:id/role", verifyToken, authorizeRoles("admin"), async 
   }
 });
 
-// 12. DELETE /api/admin/users/:id (Admin removes a user)
-router.delete("/admin/users/:id", verifyToken, authorizeRoles("admin"), async (req, res) => {
+// 12. DELETE /api/admin/users/:id (Super Admin ONLY removes a user)
+router.delete("/admin/users/:id", verifyToken, authorizeRoles("admin"), requireSuperAdmin, async (req, res) => {
   try {
     await db.query("DELETE FROM enrollments WHERE student_id = ?", [req.params.id]);
     await db.query("DELETE FROM users WHERE id = ?", [req.params.id]);
