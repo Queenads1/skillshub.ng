@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { mockCourses } from "../data/mockCourses";
+import signatureImg from "../../public/signature.png";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "https://skillshub-ng.onrender.com/api";
@@ -82,18 +83,20 @@ export function StudentDashboard() {
       day: "numeric"
     });
 
-    // Preload /signature.png into a Data URL so about:blank print preview renders it 100% reliably
+    // Convert bundled signatureImg into a Base64 Data URL so about:blank print preview renders it 100% reliably
     let embeddedSignatureDataUrl = "";
     try {
-      const sigRes = await fetch("/signature.png", { cache: "no-store" });
+      const sigRes = await fetch(signatureImg);
       if (sigRes.ok) {
         const blob = await sigRes.blob();
-        embeddedSignatureDataUrl = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result || "");
-          reader.onerror = () => resolve("");
-          reader.readAsDataURL(blob);
-        });
+        if (blob.type.startsWith("image/")) {
+          embeddedSignatureDataUrl = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result || "");
+            reader.onerror = () => resolve("");
+            reader.readAsDataURL(blob);
+          });
+        }
       }
     } catch {
       embeddedSignatureDataUrl = "";
