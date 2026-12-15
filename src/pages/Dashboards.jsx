@@ -66,20 +66,34 @@ function buildChartBuckets(records, timeframeId) {
   return buckets;
 }
 
-// Reusable Profile Editor with Photo Upload / URL for Students & Instructors
+// Reusable Profile Editor (Full Name, Phone, Email, Photo) & Change Password Panel
 function ProfileEditorPanel({ currentUser, onSaved }) {
   const [fullName, setFullName] = useState(currentUser.fullName || "");
+  const [phone, setPhone] = useState(currentUser.phone || "");
+  const [email, setEmail] = useState(currentUser.email || "");
   const [avatarUrl, setAvatarUrl] = useState(currentUser.avatarUrl || "");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  // Change Password state with show/hide eye toggles
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [changingPwd, setChangingPwd] = useState(false);
+  const [pwdFeedback, setPwdFeedback] = useState("");
+  const [pwdError, setPwdError] = useState("");
 
   const handlePhotoFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 1.5 * 1024 * 1024) {
-      setFeedback("Please choose an image smaller than 1.5MB.");
+      setErrorMsg("Please choose an image smaller than 1.5MB.");
       return;
     }
+    setErrorMsg("");
     const reader = new FileReader();
     reader.onload = () => {
       setAvatarUrl(String(reader.result || ""));
@@ -92,120 +106,313 @@ function ProfileEditorPanel({ currentUser, onSaved }) {
     e.preventDefault();
     setSaving(true);
     setFeedback("");
+    setErrorMsg("");
+
     try {
       const res = await fetch(`${API_BASE_URL}/auth/profile`, {
         method: "PUT",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ fullName, avatarUrl })
+        body: JSON.stringify({ fullName, phone, email, avatarUrl })
       });
       const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.message || "Could not update profile.");
+        setSaving(false);
+        return;
+      }
+
       const updatedUser = {
         ...currentUser,
         fullName: data.user?.fullName || fullName,
+        phone: data.user?.phone ?? phone,
+        email: data.user?.email || email,
         avatarUrl: data.user?.avatarUrl ?? avatarUrl
       };
       localStorage.setItem("skillshub_user", JSON.stringify(updatedUser));
       onSaved(updatedUser);
-      setFeedback(data.message || "Profile & picture updated!");
+      setFeedback(data.message || "Profile details & picture updated!");
     } catch {
-      const updatedUser = { ...currentUser, fullName, avatarUrl };
+      const updatedUser = { ...currentUser, fullName, phone, email, avatarUrl };
       localStorage.setItem("skillshub_user", JSON.stringify(updatedUser));
       onSaved(updatedUser);
-      setFeedback("Profile updated locally and saved!");
+      setFeedback("Profile saved locally.");
     } finally {
       setSaving(false);
     }
   };
 
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPwdFeedback("");
+    setPwdError("");
+
+    if (newPassword.length < 6) {
+      setPwdError("New password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwdError("New password and confirmation do not match.");
+      return;
+    }
+
+    setChangingPwd(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/change-password`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPwdError(data.message || "Could not change password.");
+      } else {
+        setPwdFeedback(data.message || "Password updated successfully!");
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      }
+    } catch {
+      setPwdError("Unable to reach server to change password.");
+    } finally {
+      setChangingPwd(false);
+    }
+  };
+
   return (
-    <form
-      onSubmit={handleSaveProfile}
+    <div
       style={{
-        background: "#ffffff",
-        padding: "1.75rem",
-        borderRadius: "14px",
-        border: "1px solid #e2e8f0",
-        maxWidth: "560px",
-        display: "flex",
-        flexDirection: "column",
-        gap: "1.1rem"
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+        gap: "1.75rem",
+        alignItems: "start"
       }}
     >
-      <h3 style={{ color: "#0a2540", margin: 0 }}>Edit Profile & Profile Picture</h3>
+      {/* Profile Details & Picture Form */}
+      <form
+        onSubmit={handleSaveProfile}
+        style={{
+          background: "#ffffff",
+          padding: "1.75rem",
+          borderRadius: "14px",
+          border: "1px solid #e2e8f0",
+          display: "flex",
+          flexDirection: "column",
+          gap: "1rem"
+        }}
+      >
+        <h3 style={{ color: "#0a2540", margin: 0 }}>Edit Profile & Profile Picture</h3>
 
-      <div style={{ display: "flex", alignItems: "center", gap: "1.1rem", flexWrap: "wrap" }}>
-        {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt="Profile avatar"
-            style={{ width: "76px", height: "76px", borderRadius: "50%", objectFit: "cover", border: "2px solid #f59e0b" }}
+        <div style={{ display: "flex", alignItems: "center", gap: "1.1rem", flexWrap: "wrap" }}>
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt="Profile avatar"
+              style={{
+                width: "76px",
+                height: "76px",
+                borderRadius: "50%",
+                objectFit: "cover",
+                border: "2px solid #f59e0b"
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                width: "76px",
+                height: "76px",
+                borderRadius: "50%",
+                background: "#0a2540",
+                color: "#fbbf24",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "1.5rem",
+                fontWeight: 800
+              }}
+            >
+              {(fullName || "U").charAt(0).toUpperCase()}
+            </div>
+          )}
+
+          <div style={{ flex: 1 }}>
+            <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+              Upload Profile Picture
+            </label>
+            <input type="file" accept="image/*" onChange={handlePhotoFileChange} />
+            <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.25rem" }}>
+              JPG, PNG, or WebP (max 1.5MB) — or paste an image URL below.
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+            Profile Picture URL (Optional)
+          </label>
+          <input
+            type="url"
+            value={avatarUrl.startsWith("data:") ? "" : avatarUrl}
+            onChange={(e) => setAvatarUrl(e.target.value)}
+            placeholder="https://example.com/your-photo.jpg"
+            style={{ width: "100%", padding: "0.68rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
           />
-        ) : (
-          <div
-            style={{
-              width: "76px",
-              height: "76px",
-              borderRadius: "50%",
-              background: "#0a2540",
-              color: "#fbbf24",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "1.5rem",
-              fontWeight: 800
-            }}
-          >
-            {(fullName || "U").charAt(0).toUpperCase()}
+        </div>
+
+        <div>
+          <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+            Full Name *
+          </label>
+          <input
+            type="text"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            style={{ width: "100%", padding: "0.68rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+          />
+        </div>
+
+        <div>
+          <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+            Phone Number
+          </label>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+234 800 000 0000"
+            style={{ width: "100%", padding: "0.68rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+          />
+        </div>
+
+        <div>
+          <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+            Email Address *
+          </label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            style={{ width: "100%", padding: "0.68rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+          />
+        </div>
+
+        {errorMsg && (
+          <div style={{ background: "#fef2f2", color: "#b91c1c", padding: "0.65rem 0.85rem", borderRadius: "8px", fontSize: "0.86rem", fontWeight: 600 }}>
+            {errorMsg}
           </div>
         )}
 
-        <div style={{ flex: 1 }}>
+        {feedback && (
+          <div style={{ background: "#dcfce7", color: "#166534", padding: "0.65rem 0.85rem", borderRadius: "8px", fontSize: "0.86rem", fontWeight: 600 }}>
+            {feedback}
+          </div>
+        )}
+
+        <button type="submit" disabled={saving} className="btn-primary" style={{ padding: "0.75rem" }}>
+          {saving ? "Saving Profile..." : "Save Profile Changes"}
+        </button>
+      </form>
+
+      {/* Change Password Form */}
+      <form
+        onSubmit={handleChangePassword}
+        style={{
+          background: "#ffffff",
+          padding: "1.75rem",
+          borderRadius: "14px",
+          border: "1px solid #e2e8f0",
+          display: "flex",
+          flexDirection: "column",
+          gap: "1rem"
+        }}
+      >
+        <h3 style={{ color: "#0a2540", margin: 0 }}>Change or Reset Password</h3>
+        <p style={{ fontSize: "0.85rem", color: "#64748b", margin: 0 }}>
+          Update your current password below. If you forgot your password, sign out and use <strong>Forgot Password?</strong> on the login screen.
+        </p>
+
+        <div>
           <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
-            Upload Profile Picture
+            Current Password *
           </label>
-          <input type="file" accept="image/*" onChange={handlePhotoFileChange} />
-          <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.25rem" }}>
-            JPG, PNG, or WebP (max 1.5MB) — or paste an image URL below.
+          <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+            <input
+              type={showCurrentPwd ? "text" : "password"}
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Enter current password"
+              style={{ width: "100%", padding: "0.68rem 2.6rem 0.68rem 0.8rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowCurrentPwd((p) => !p)}
+              aria-label={showCurrentPwd ? "Hide current password" : "Show current password"}
+              style={{ position: "absolute", right: "0.6rem", background: "none", border: "none", cursor: "pointer", fontSize: "1rem" }}
+            >
+              {showCurrentPwd ? "🙈" : "👁️"}
+            </button>
           </div>
         </div>
-      </div>
 
-      <div>
-        <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
-          Profile Picture URL (Optional)
-        </label>
-        <input
-          type="url"
-          value={avatarUrl.startsWith("data:") ? "" : avatarUrl}
-          onChange={(e) => setAvatarUrl(e.target.value)}
-          placeholder="https://example.com/your-photo.jpg"
-          style={{ width: "100%", padding: "0.68rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-        />
-      </div>
-
-      <div>
-        <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
-          Full Name *
-        </label>
-        <input
-          type="text"
-          required
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          style={{ width: "100%", padding: "0.68rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-        />
-      </div>
-
-      {feedback && (
-        <div style={{ background: "#dcfce7", color: "#166534", padding: "0.65rem 0.85rem", borderRadius: "8px", fontSize: "0.86rem", fontWeight: 600 }}>
-          {feedback}
+        <div>
+          <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+            New Password *
+          </label>
+          <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+            <input
+              type={showNewPwd ? "text" : "password"}
+              required
+              minLength={6}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="At least 6 characters"
+              style={{ width: "100%", padding: "0.68rem 2.6rem 0.68rem 0.8rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowNewPwd((p) => !p)}
+              aria-label={showNewPwd ? "Hide new password" : "Show new password"}
+              style={{ position: "absolute", right: "0.6rem", background: "none", border: "none", cursor: "pointer", fontSize: "1rem" }}
+            >
+              {showNewPwd ? "🙈" : "👁️"}
+            </button>
+          </div>
         </div>
-      )}
 
-      <button type="submit" disabled={saving} className="btn-primary" style={{ padding: "0.75rem" }}>
-        {saving ? "Saving Profile..." : "Save Profile Changes"}
-      </button>
-    </form>
+        <div>
+          <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
+            Confirm New Password *
+          </label>
+          <input
+            type={showNewPwd ? "text" : "password"}
+            required
+            minLength={6}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Re-enter new password"
+            style={{ width: "100%", padding: "0.68rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+          />
+        </div>
+
+        {pwdError && (
+          <div style={{ background: "#fef2f2", color: "#b91c1c", padding: "0.65rem 0.85rem", borderRadius: "8px", fontSize: "0.86rem", fontWeight: 600 }}>
+            {pwdError}
+          </div>
+        )}
+
+        {pwdFeedback && (
+          <div style={{ background: "#dcfce7", color: "#166534", padding: "0.65rem 0.85rem", borderRadius: "8px", fontSize: "0.86rem", fontWeight: 600 }}>
+            {pwdFeedback}
+          </div>
+        )}
+
+        <button type="submit" disabled={changingPwd} className="btn-primary" style={{ padding: "0.75rem" }}>
+          {changingPwd ? "Updating Password..." : "Update Password"}
+        </button>
+      </form>
+    </div>
   );
 }
 

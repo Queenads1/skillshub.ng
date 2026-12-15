@@ -38,6 +38,24 @@ async function ensureSubRoleColumn() {
   }
 }
 
+// Helper to ensure phone & avatar_url columns exist on users table
+async function ensureProfileColumns() {
+  const pwdCol = await ensureSubRoleColumn();
+  try {
+    const [cols] = await db.query("SHOW COLUMNS FROM users");
+    const colNames = cols.map((c) => c.Field);
+    if (!colNames.includes("phone")) {
+      await db.query("ALTER TABLE users ADD COLUMN phone VARCHAR(50) DEFAULT NULL");
+    }
+    if (!colNames.includes("avatar_url")) {
+      await db.query("ALTER TABLE users ADD COLUMN avatar_url LONGTEXT DEFAULT NULL");
+    }
+  } catch {
+    // Ignore if columns already exist or cannot be altered
+  }
+  return pwdCol;
+}
+
 // 1. GET /api/courses (Public list of courses in MySQL)
 router.get("/courses", async (req, res) => {
   try {
@@ -417,27 +435,34 @@ router.delete("/support/:id", verifyToken, authorizeRoles("admin"), async (req, 
   }
 });
 
-// 14. PUT /api/auth/profile (Any authenticated user updates full name & profile picture)
+// 14. PUT /api/auth/profile (Any authenticated user updates full name, phone, email & profile picture)
 router.put("/auth/profile", verifyToken, async (req, res) => {
   try {
-    const { fullName, avatarUrl } = req.body;
+    const { fullName, phone, email, avatarUrl } = req.body;
     if (!fullName || !fullName.trim()) {
       return res.status(400).json({ message: "Full name is required." });
     }
+    if (!email || !email.trim()) {
+      return res.status(400).json({ message: "Email address is required." });
+    }
 
-    await ensureSubRoleColumn();
-    const [cols] = await db.query("SHOW COLUMNS FROM users");
-    if (!cols.map((c) => c.Field).includes("avatar_url")) {
-      await db.query("ALTER TABLE users ADD COLUMN avatar_url LONGTEXT DEFAULT NULL");
+    await ensureProfileColumns();
+
+    const [conflict] = await db.query(
+      "SELECT id FROM users WHERE email = ? AND id != ?",
+      [email.trim(), req.user.id]
+    );
+    if (conflict.length > 0) {
+      return res.status(409).json({ message: "That email address is already used by another account." });
     }
 
     await db.query(
-      "UPDATE users SET full_name = ?, avatar_url = ? WHERE id = ?",
-      [fullName.trim(), avatarUrl || null, req.user.id]
+      "UPDATE users SET full_name = ?, phone = ?, email = ?, avatar_url = ? WHERE id = ?",
+      [fullName.trim(), (phone || "").trim() || null, email.trim(), avatarUrl || null, req.user.id]
     );
 
     const [updatedRows] = await db.query(
-      "SELECT id, full_name, email, role, sub_role, avatar_url FROM users WHERE id = ?",
+      "SELECT id, full_name, phone, email, role, sub_role, avatar_url FROM users WHERE id = ?",
       [req.user.id]
     );
     const updated = updatedRows[0] || {};
@@ -447,7 +472,8 @@ router.put("/auth/profile", verifyToken, async (req, res) => {
       user: {
         id: updated.id || req.user.id,
         fullName: updated.full_name || fullName.trim(),
-        email: updated.email || req.user.email,
+        phone: updated.phone || (phone || "").trim(),
+        email: updated.email || email.trim(),
         role: updated.role || req.user.role,
         subRole: updated.sub_role || null,
         avatarUrl: updated.avatar_url || avatarUrl || ""
@@ -455,6 +481,39 @@ router.put("/auth/profile", verifyToken, async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ message: "Failed to update profile.", error: err.message });
+  }
+});
+
+// 15. PUT /api/auth/change-password (Authenticated user updates password after verifying current password)
+router.put("/auth/change-password", verifyToken, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ message: "Current password and new password are required." });
+    }
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ message: "New password must be at least 6 characters." });
+    }
+
+    const pwdCol = await ensureProfileColumns();
+    const [rows] = await db.query("SELECT * FROM users WHERE id = ?", [req.user.id]);
+    if (rows.length === 0) {
+      return res.status(404).json({ message: "Account not found." });
+    }
+
+    const user = rows[0];
+    const storedHash = user.password || user.password_hash;
+    const isMatch = await bcrypt.compare(currentPassword, storedHash);
+    if (!isMatch) {
+      return res.status(401).json({ message: "Current password is incorrect." });
+    }
+
+    const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+    await db.query(`UPDATE users SET ${pwdCol} = ? WHERE id = ?`, [hashedNewPassword, req.user.id]);
+
+    res.json({ message: "Password changed successfully!" });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to change password.", error: err.message });
   }
 });
 
