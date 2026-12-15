@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -11,10 +11,24 @@ import { Login, Register, AdminLogin } from "./pages/Auth";
 import { StudentDashboard, InstructorDashboard, AdminDashboard } from "./pages/Dashboards";
 import { CheckoutPage, CoursePlayer } from "./pages/CheckoutAndPlayer";
 
-export default function App() {
+function AppLayout() {
+  const location = useLocation();
+  const path = location.pathname;
+
+  // Hide public Navbar on the dedicated Admin Portal (and Admin Login)
+  const isAdminRoute = path.startsWith("/admin-dashboard") || path.startsWith("/admin-login");
+
+  // Show Footer ONLY on public informational/catalog pages (Home, About, Courses, Course Details)
+  // Hidden on Support (/contact), Login/Register, Player, and all Dashboards
+  const showFooter =
+    path === "/" ||
+    path === "/about" ||
+    path === "/courses" ||
+    path.startsWith("/course/");
+
   return (
-    <BrowserRouter>
-      <Navbar />
+    <>
+      {!isAdminRoute && <Navbar />}
       <Routes>
         {/* Public Pages */}
         <Route path="/" element={<Home />} />
@@ -58,7 +72,15 @@ export default function App() {
           }
         />
       </Routes>
-      <Footer />
+      {showFooter && <Footer />}
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppLayout />
     </BrowserRouter>
   );
 }
