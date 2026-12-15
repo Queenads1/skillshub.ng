@@ -822,7 +822,7 @@ export function AdminDashboard() {
         return;
       }
     } catch {
-      // Fall back to immediate state update if backend route needs extension
+      // Fall back to immediate state update
     }
 
     if (courseFormId) {
@@ -880,15 +880,27 @@ export function AdminDashboard() {
     if (!student || !course) return;
 
     try {
-      await fetch(`${API_BASE_URL}/admin/enrollments/grant`, {
+      const res = await fetch(`${API_BASE_URL}/admin/enrollments/grant`, {
         method: "POST",
         headers: getAuthHeaders(),
         body: JSON.stringify({
           userId: student.id,
           courseId: course.id,
+          title: course.title,
+          category: course.category,
+          instructor: course.instructor_name || course.instructor || "SkillsHub.ng Faculty",
+          price: Number(course.price || 0),
+          description: course.description || "",
+          videoUrl: course.video_url || "",
           paymentReference: grantNote || "ADMIN_GRANTED"
         })
       });
+      if (res.ok) {
+        await loadAdminData();
+        setStatusBanner(`Unlocked "${course.title}" for student ${student.full_name} (${student.email}) in Aiven MySQL!`);
+        setSelectedCourseId("");
+        return;
+      }
     } catch {
       // Immediate state update
     }
