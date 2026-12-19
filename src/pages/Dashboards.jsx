@@ -1,4 +1,4 @@
-dashboards.jsx - import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { mockCourses } from "../data/mockCourses";
 import signatureImg from "../assets/signature.png";
