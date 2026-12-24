@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const savedUser = JSON.parse(localStorage.getItem("skillshub_user") || "null");
 
   const closeMenu = () => setMenuOpen(false);
+  const isActive = (path) => (path === "/" ? location.pathname === "/" : location.pathname.startsWith(path));
 
   const handleLogout = () => {
     localStorage.removeItem("skillshub_user");
@@ -35,10 +37,10 @@ export default function Navbar() {
         </div>
 
         <nav className={`nav-links ${menuOpen ? "open" : ""}`}>
-          <Link to="/" onClick={closeMenu}>Home</Link>
-          <Link to="/about" onClick={closeMenu}>About</Link>
-          <Link to="/courses" onClick={closeMenu}>Courses</Link>
-          <Link to="/contact" onClick={closeMenu}>Support</Link>
+          <Link to="/" className={isActive("/") ? "active" : ""} onClick={closeMenu}>Home</Link>
+          <Link to="/about" className={isActive("/about") ? "active" : ""} onClick={closeMenu}>About</Link>
+          <Link to="/courses" className={isActive("/courses") ? "active" : ""} onClick={closeMenu}>Courses</Link>
+          <Link to="/contact" className={isActive("/contact") ? "active" : ""} onClick={closeMenu}>Support</Link>
 
           {savedUser ? (
             <>
@@ -49,8 +51,8 @@ export default function Navbar() {
                   ? "Instructor Studio"
                   : "My Learning"}
               </Link>
-              <button onClick={handleLogout} className="btn-outline">
-                Log Out ({savedUser.fullName.split(" ")[0]})
+              <button type="button" onClick={handleLogout} className="btn-outline">
+                Log Out ({savedUser.fullName?.split(" ")[0] || "Account"})
               </button>
             </>
           ) : (

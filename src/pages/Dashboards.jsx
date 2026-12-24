@@ -179,15 +179,7 @@ function ProfileEditorPanel({ currentUser, onSaved }) {
   };
 
   return (
-    <div
-      className="two-col"
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-        gap: "1.75rem",
-        alignItems: "start"
-      }}
-    >
+    <div className="two-col">
       {/* Profile Details & Picture Form */}
       <form
         onSubmit={handleSaveProfile}
@@ -239,7 +231,7 @@ function ProfileEditorPanel({ currentUser, onSaved }) {
             <label style={{ display: "block", fontWeight: 600, fontSize: "0.86rem", marginBottom: "0.35rem" }}>
               Upload Profile Picture
             </label>
-            <input type="file" accept="image/*" onChange={handlePhotoFileChange} />
+            <input type="file" accept="image/*" onChange={handlePhotoFileChange} style={{ maxWidth: "100%" }} />
             <div style={{ fontSize: "0.76rem", color: "#64748b", marginTop: "0.25rem" }}>
               JPG, PNG, or WebP (max 1.5MB) — or paste an image URL below.
             </div>
@@ -428,6 +420,7 @@ export function StudentDashboard() {
   const [enrollments, setEnrollments] = useState([]);
   const [catalogCourses, setCatalogCourses] = useState([]);
   const [activeSection, setActiveSection] = useState("my-learning");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -697,8 +690,34 @@ export function StudentDashboard() {
 
   return (
     <div className="dashboard-layout student-layout" style={{ minHeight: "100vh", background: "#f8fafc" }}>
+      <div className="portal-mobile-topbar">
+        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+          <button
+            type="button"
+            className="portal-mobile-menu-btn"
+            aria-label="Open student navigation"
+            onClick={() => setSidebarOpen(true)}
+          >
+            ☰
+          </button>
+          <div>
+            <div style={{ fontSize: "0.68rem", color: "#fbbf24", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              Learner Campus
+            </div>
+            <div style={{ fontSize: "0.95rem", fontWeight: 700 }}>
+              {navItems.find((n) => n.id === activeSection)?.label || "My Learning"}
+            </div>
+          </div>
+        </div>
+        <button type="button" onClick={() => setActiveSection("explore")} className="btn-gold" style={{ padding: "0.42rem 0.75rem", fontSize: "0.78rem" }}>
+          + Courses
+        </button>
+      </div>
+
+      <div className={`portal-sidebar-backdrop ${sidebarOpen ? "open" : ""}`} onClick={() => setSidebarOpen(false)} />
+
       <aside
-        className="dashboard-sidebar student-sidebar"
+        className={`dashboard-sidebar student-sidebar ${sidebarOpen ? "open" : ""}`}
         style={{
           background: "#0a2540",
           color: "#ffffff",
@@ -718,6 +737,9 @@ export function StudentDashboard() {
                 Learner Campus
               </div>
             </div>
+            <button type="button" className="portal-sidebar-close" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}>
+              ✕
+            </button>
           </div>
 
           <nav className="sidebar-nav" style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
@@ -727,7 +749,10 @@ export function StudentDashboard() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveSection(item.id)}
+                  onClick={() => {
+                    setActiveSection(item.id);
+                    setSidebarOpen(false);
+                  }}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -1076,6 +1101,7 @@ export function InstructorDashboard() {
   const [instructorEnrollments, setInstructorEnrollments] = useState([]);
   const [analyticsTimeframe, setAnalyticsTimeframe] = useState("30d");
   const [activeTab, setActiveTab] = useState("studio");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
   const [title, setTitle] = useState("");
@@ -1100,7 +1126,22 @@ export function InstructorDashboard() {
   };
 
   useEffect(() => {
-    loadCourses();
+    let cancelled = false;
+    Promise.all([
+      fetch(`${API_BASE_URL}/courses`),
+      fetch(`${API_BASE_URL}/instructor/analytics`, { headers: getAuthHeaders() })
+    ])
+      .then(async ([coursesRes, analyticsRes]) => {
+        if (cancelled) return;
+        if (coursesRes.ok) setCourses(await coursesRes.json());
+        if (analyticsRes.ok) setInstructorEnrollments(await analyticsRes.json());
+      })
+      .catch((err) => {
+        console.error("Error loading instructor data:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleLogout = () => {
@@ -1169,10 +1210,40 @@ export function InstructorDashboard() {
   const instructorChartData = buildChartBuckets(filteredInstructorEnrollments, analyticsTimeframe);
   const maxInstructorChartRevenue = Math.max(1, ...instructorChartData.map((b) => b.revenue));
 
+  const instructorNavItems = [
+    { id: "studio", label: "Course Builder", icon: "🎬" },
+    { id: "catalog", label: "My Published Courses", icon: "📚", count: courses.length },
+    { id: "earnings", label: "Revenue & Insights", icon: "💰" },
+    { id: "profile", label: "Edit Profile", icon: "👤" }
+  ];
+
   return (
     <div className="dashboard-layout instructor-layout" style={{ minHeight: "100vh", background: "#f8fafc" }}>
+      <div className="portal-mobile-topbar">
+        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+          <button
+            type="button"
+            className="portal-mobile-menu-btn"
+            aria-label="Open instructor navigation"
+            onClick={() => setSidebarOpen(true)}
+          >
+            ☰
+          </button>
+          <div>
+            <div style={{ fontSize: "0.68rem", color: "#fbbf24", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              Instructor Studio
+            </div>
+            <div style={{ fontSize: "0.95rem", fontWeight: 700 }}>
+              {instructorNavItems.find((n) => n.id === activeTab)?.label || "Course Builder"}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className={`portal-sidebar-backdrop ${sidebarOpen ? "open" : ""}`} onClick={() => setSidebarOpen(false)} />
+
       <aside
-        className="dashboard-sidebar instructor-sidebar"
+        className={`dashboard-sidebar instructor-sidebar ${sidebarOpen ? "open" : ""}`}
         style={{
           background: "#0a2540",
           color: "#ffffff",
@@ -1183,28 +1254,31 @@ export function InstructorDashboard() {
         }}
       >
         <div>
-          <div style={{ padding: "0 0.5rem 1rem", borderBottom: "1px solid rgba(255,255,255,0.12)", marginBottom: "1rem" }}>
-            <Link to="/" style={{ textDecoration: "none", color: "#ffffff", fontSize: "1.25rem", fontWeight: 800 }}>
-              SkillsHub<span style={{ color: "#f59e0b" }}>.ng</span>
-            </Link>
-            <div style={{ fontSize: "0.72rem", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.08em", marginTop: "0.2rem" }}>
-              Instructor Creator Studio
+          <div style={{ padding: "0 0.5rem 1rem", borderBottom: "1px solid rgba(255,255,255,0.12)", marginBottom: "1rem", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+            <div>
+              <Link to="/" style={{ textDecoration: "none", color: "#ffffff", fontSize: "1.25rem", fontWeight: 800 }}>
+                SkillsHub<span style={{ color: "#f59e0b" }}>.ng</span>
+              </Link>
+              <div style={{ fontSize: "0.72rem", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.08em", marginTop: "0.2rem" }}>
+                Instructor Creator Studio
+              </div>
             </div>
+            <button type="button" className="portal-sidebar-close" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}>
+              ✕
+            </button>
           </div>
 
           <nav className="sidebar-nav" style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-            {[
-              { id: "studio", label: "Course Builder", icon: "🎬" },
-              { id: "catalog", label: "My Published Courses", icon: "📚", count: courses.length },
-              { id: "earnings", label: "Revenue & Insights", icon: "💰" },
-              { id: "profile", label: "Edit Profile", icon: "👤" }
-            ].map((item) => {
+            {instructorNavItems.map((item) => {
               const active = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setSidebarOpen(false);
+                  }}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -1296,7 +1370,7 @@ export function InstructorDashboard() {
         )}
 
         {activeTab === "studio" && (
-          <div className="two-col" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.75rem", alignItems: "start" }}>
+          <div className="two-col">
             <form
               onSubmit={handleSaveCourse}
               style={{ background: "#fff", padding: "1.6rem", borderRadius: "14px", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "1rem" }}
@@ -1558,1169 +1632,4 @@ export function InstructorDashboard() {
   );
 }
 
-// ============================================================================
-// 3. EXECUTIVE ADMIN CONTROL CENTRE (Responsive Mobile, Tablet & Desktop)
-// ============================================================================
-export function AdminDashboard() {
-  const navigate = useNavigate();
-  const savedAdmin = JSON.parse(localStorage.getItem("skillshub_user") || "{}");
-
-  const [overview, setOverview] = useState({
-    users: [],
-    courses: [],
-    enrollments: [],
-    messages: [],
-    subRole: savedAdmin.subRole || "Super Admin",
-    isSuperAdmin: !savedAdmin.subRole || savedAdmin.subRole === "Super Admin"
-  });
-  const [activeTab, setActiveTab] = useState(
-    !savedAdmin.subRole || savedAdmin.subRole === "Super Admin" ? "overview" : "support"
-  );
-  const [adminTimeframe, setAdminTimeframe] = useState("30d");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [statusBanner, setStatusBanner] = useState("");
-  const [resolvedTicketIds, setResolvedTicketIds] = useState([]);
-
-  // Sub-Admin / Staff Team Creator State
-  const [subAdminName, setSubAdminName] = useState("");
-  const [subAdminEmail, setSubAdminEmail] = useState("");
-  const [subAdminPassword, setSubAdminPassword] = useState("");
-  const [subAdminRoleTitle, setSubAdminRoleTitle] = useState("Customer Support Lead");
-  const [creatingSubAdmin, setCreatingSubAdmin] = useState(false);
-
-  // Admin Course Upload / Edit State
-  const [courseFormId, setCourseFormId] = useState(null);
-  const [courseTitle, setCourseTitle] = useState("");
-  const [courseCategory, setCourseCategory] = useState("CAC & Compliance");
-  const [coursePrice, setCoursePrice] = useState("20000");
-  const [courseInstructor, setCourseInstructor] = useState("Queen Corporate Faculty");
-  const [courseVideoUrl, setCourseVideoUrl] = useState("");
-  const [courseDescription, setCourseDescription] = useState("");
-
-  // Admin Manual Student Enrollment / Access Grant State
-  const [selectedStudentId, setSelectedStudentId] = useState("");
-  const [selectedCourseId, setSelectedCourseId] = useState("");
-  const [grantNote, setGrantNote] = useState("Manual Payment Verified");
-
-  const loadAdminData = async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/admin/overview`, {
-        headers: getAuthHeaders()
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const resolvedSubRole = data.subRole || savedAdmin.subRole || "Super Admin";
-        const superFlag = typeof data.isSuperAdmin === "boolean"
-          ? data.isSuperAdmin
-          : !resolvedSubRole || resolvedSubRole === "Super Admin";
-
-        setOverview({
-          users: data.users || [],
-          courses: data.courses || [],
-          enrollments: data.enrollments || [],
-          messages: data.messages || [],
-          subRole: resolvedSubRole,
-          isSuperAdmin: superFlag
-        });
-
-        if (!superFlag) {
-          setActiveTab((prev) =>
-            prev === "overview" || prev === "users" ? "support" : prev
-          );
-        }
-      }
-    } catch (err) {
-      console.error("Failed to fetch admin overview:", err);
-    }
-  };
-
-  useEffect(() => {
-    loadAdminData();
-  }, []);
-
-  const handleLogout = () => {
-    localStorage.removeItem("skillshub_token");
-    localStorage.removeItem("skillshub_user");
-    navigate("/admin-login");
-  };
-
-  const handleCreateSubAdmin = async (e) => {
-    e.preventDefault();
-    setCreatingSubAdmin(true);
-    try {
-      const res = await fetch(`${API_BASE_URL}/admin/sub-admins`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          fullName: subAdminName,
-          email: subAdminEmail,
-          password: subAdminPassword,
-          subRole: subAdminRoleTitle
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatusBanner(data.message || "Could not create sub-admin account.");
-      } else {
-        await loadAdminData();
-        setStatusBanner(`Created Sub-Admin "${subAdminName}" (${subAdminRoleTitle}) — they can now sign in at /admin-login!`);
-        setSubAdminName("");
-        setSubAdminEmail("");
-        setSubAdminPassword("");
-      }
-    } catch {
-      setStatusBanner("Network error creating sub-admin.");
-    } finally {
-      setCreatingSubAdmin(false);
-    }
-  };
-
-  const resetCourseForm = () => {
-    setCourseFormId(null);
-    setCourseTitle("");
-    setCourseCategory("CAC & Compliance");
-    setCoursePrice("20000");
-    setCourseInstructor("Queen Corporate Faculty");
-    setCourseVideoUrl("");
-    setCourseDescription("");
-  };
-
-  const startEditingCourse = (c) => {
-    setCourseFormId(c.id);
-    setCourseTitle(c.title);
-    setCourseCategory(c.category);
-    setCoursePrice(String(c.price));
-    setCourseInstructor(c.instructor_name || c.instructor || "SkillsHub Faculty");
-    setCourseVideoUrl(c.video_url || "");
-    setCourseDescription(c.description || "");
-    setActiveTab("courses");
-  };
-
-  const handleAdminSaveCourse = async (e) => {
-    e.preventDefault();
-    const payload = {
-      title: courseTitle,
-      category: courseCategory,
-      price: Number(coursePrice),
-      instructorName: courseInstructor,
-      instructor_name: courseInstructor,
-      videoUrl: courseVideoUrl,
-      description: courseDescription
-    };
-
-    try {
-      const url = courseFormId ? `${API_BASE_URL}/courses/${courseFormId}` : `${API_BASE_URL}/courses`;
-      const method = courseFormId ? "PUT" : "POST";
-      const res = await fetch(url, {
-        method,
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload)
-      });
-
-      if (res.ok) {
-        await loadAdminData();
-        setStatusBanner(
-          courseFormId
-            ? `Updated "${courseTitle}" (Instructor: ${courseInstructor}) in Aiven MySQL!`
-            : `Published new course "${courseTitle}" assigned to ${courseInstructor}!`
-        );
-        resetCourseForm();
-        return;
-      }
-    } catch {
-      // Fall back to immediate state update
-    }
-
-    if (courseFormId) {
-      setOverview((prev) => ({
-        ...prev,
-        courses: prev.courses.map((c) =>
-          c.id === courseFormId
-            ? { ...c, title: courseTitle, category: courseCategory, price: Number(coursePrice), instructor_name: courseInstructor, video_url: courseVideoUrl, description: courseDescription }
-            : c
-        )
-      }));
-      setStatusBanner(`Updated "${courseTitle}" (Instructor: ${courseInstructor}).`);
-    } else {
-      const newCourse = {
-        id: Date.now(),
-        title: courseTitle,
-        category: courseCategory,
-        price: Number(coursePrice),
-        instructor_name: courseInstructor,
-        video_url: courseVideoUrl,
-        description: courseDescription
-      };
-      setOverview((prev) => ({ ...prev, courses: [newCourse, ...prev.courses] }));
-      setStatusBanner(`Published "${courseTitle}" under instructor ${courseInstructor}.`);
-    }
-    resetCourseForm();
-  };
-
-  const handleDeleteCourse = async (course) => {
-    try {
-      await fetch(`${API_BASE_URL}/courses/${course.id}`, {
-        method: "DELETE",
-        headers: getAuthHeaders()
-      });
-    } catch {
-      // Immediate UI fallback
-    }
-    setOverview((prev) => ({
-      ...prev,
-      courses: prev.courses.filter((c) => c.id !== course.id)
-    }));
-    setStatusBanner(`Removed course "${course.title}" from catalog.`);
-  };
-
-  const handleGrantStudentAccess = async (e) => {
-    e.preventDefault();
-    if (!selectedStudentId || !selectedCourseId) return;
-
-    const student = overview.users.find((u) => String(u.id) === String(selectedStudentId));
-    const allCourses = [...overview.courses, ...mockCourses];
-    const course = allCourses.find((c) => String(c.id) === String(selectedCourseId));
-
-    if (!student || !course) return;
-
-    try {
-      const res = await fetch(`${API_BASE_URL}/admin/enrollments/grant`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          userId: student.id,
-          courseId: course.id,
-          title: course.title,
-          category: course.category,
-          instructor: course.instructor_name || course.instructor || "SkillsHub.ng Faculty",
-          price: Number(course.price || 0),
-          description: course.description || "",
-          videoUrl: course.video_url || "",
-          paymentReference: grantNote || "ADMIN_GRANTED"
-        })
-      });
-      if (res.ok) {
-        await loadAdminData();
-        setStatusBanner(`Unlocked "${course.title}" for student ${student.full_name} (${student.email}) in Aiven MySQL!`);
-        setSelectedCourseId("");
-        return;
-      }
-    } catch {
-      // Immediate state update
-    }
-
-    const newEnrollment = {
-      id: Date.now(),
-      user_id: student.id,
-      student_name: student.full_name,
-      student_email: student.email,
-      course_id: course.id,
-      course_title: course.title,
-      amount_paid: Number(course.price || 0),
-      payment_reference: grantNote || "ADMIN_GRANTED"
-    };
-
-    setOverview((prev) => ({
-      ...prev,
-      enrollments: [newEnrollment, ...prev.enrollments]
-    }));
-    setStatusBanner(`Unlocked "${course.title}" for student ${student.full_name} (${student.email})!`);
-    setSelectedCourseId("");
-  };
-
-  const handleRevokeAccess = async (enrollment) => {
-    try {
-      await fetch(`${API_BASE_URL}/admin/enrollments/${enrollment.id}`, {
-        method: "DELETE",
-        headers: getAuthHeaders()
-      });
-    } catch {
-      // Immediate UI fallback
-    }
-    setOverview((prev) => ({
-      ...prev,
-      enrollments: prev.enrollments.filter((enr) => enr.id !== enrollment.id)
-    }));
-    setStatusBanner(`Revoked course access for ${enrollment.student_name || "Student"}.`);
-  };
-
-  const handleRoleChange = async (userId, newRole, subRole = null) => {
-    try {
-      await fetch(`${API_BASE_URL}/admin/users/${userId}/role`, {
-        method: "PUT",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ role: newRole, subRole })
-      });
-    } catch {
-      // Immediate state update
-    }
-    setOverview((prev) => ({
-      ...prev,
-      users: prev.users.map((u) =>
-        u.id === userId ? { ...u, role: newRole, sub_role: newRole === "admin" ? subRole || u.sub_role || "Sub-Admin" : null } : u
-      )
-    }));
-    setStatusBanner(`Updated user #${userId} role to ${newRole.toUpperCase()}${subRole ? ` (${subRole})` : ""}.`);
-  };
-
-  const handleRemoveUser = async (user) => {
-    try {
-      await fetch(`${API_BASE_URL}/admin/users/${user.id}`, {
-        method: "DELETE",
-        headers: getAuthHeaders()
-      });
-    } catch {
-      // Immediate state update
-    }
-    setOverview((prev) => ({
-      ...prev,
-      users: prev.users.filter((u) => u.id !== user.id)
-    }));
-    setStatusBanner(`Removed user "${user.full_name}" from platform.`);
-  };
-
-  const handleToggleResolveTicket = (msgId) => {
-    setResolvedTicketIds((prev) =>
-      prev.includes(msgId) ? prev.filter((id) => id !== msgId) : [...prev, msgId]
-    );
-  };
-
-  const handleDeleteMessage = async (msgId) => {
-    try {
-      await fetch(`${API_BASE_URL}/support/${msgId}`, {
-        method: "DELETE",
-        headers: getAuthHeaders()
-      });
-    } catch {
-      // Immediate state update
-    }
-    setOverview((prev) => ({
-      ...prev,
-      messages: prev.messages.filter((m) => m.id !== msgId)
-    }));
-    setStatusBanner(`Support ticket #${msgId} deleted.`);
-  };
-
-  const allCourses = [...overview.courses, ...mockCourses];
-  const studentUsers = overview.users.filter((u) => u.role === "student");
-  const instructorCount = overview.users.filter((u) => u.role === "instructor").length;
-  const adminTeamCount = overview.users.filter((u) => u.role === "admin").length;
-
-  const filteredAdminEnrollments = filterByTimeframe(overview.enrollments, adminTimeframe);
-  const enrollmentRevenue = filteredAdminEnrollments.reduce(
-    (sum, enr) => sum + Number(enr.amount_paid || enr.price || 0),
-    0
-  );
-  const totalRevenueGenerated = enrollmentRevenue;
-  const adminChartData = buildChartBuckets(filteredAdminEnrollments, adminTimeframe);
-  const maxAdminChartRevenue = Math.max(1, ...adminChartData.map((b) => b.revenue));
-
-  const filteredUsers = overview.users.filter((u) => {
-    const matchesRole = roleFilter === "all" || u.role === roleFilter;
-    const matchesSearch =
-      (u.full_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (u.email || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (u.sub_role || "").toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesRole && matchesSearch;
-  });
-
-  const currentSubRole = overview.subRole || "Super Admin";
-  const isSuperAdmin = overview.isSuperAdmin;
-
-  const canAccessOverview = isSuperAdmin;
-  const canAccessCourses =
-    isSuperAdmin ||
-    currentSubRole === "Operations Manager" ||
-    currentSubRole === "Course & Curriculum Manager";
-  const canAccessStudentEnrollments =
-    isSuperAdmin ||
-    currentSubRole === "Customer Support Lead" ||
-    currentSubRole === "Operations Manager" ||
-    currentSubRole === "Finance & Admissions Officer";
-  const canManageUsersAndSubAdmins = isSuperAdmin;
-  const canAccessSupport = true;
-
-  const allNavItems = [
-    { id: "overview", label: "Executive Insights", icon: "📊", allowed: canAccessOverview },
-    { id: "courses", label: "Upload & Edit Courses", icon: "📚", badge: allCourses.length, allowed: canAccessCourses },
-    { id: "access", label: "Student Course Access", icon: "🔑", badge: overview.enrollments.length, allowed: canAccessStudentEnrollments },
-    { id: "users", label: "Sub-Admins & Users", icon: "👥", badge: overview.users.length, allowed: canManageUsersAndSubAdmins },
-    { id: "support", label: "Support Desk", icon: "📩", badge: overview.messages.length, allowed: canAccessSupport }
-  ];
-
-  const navItems = allNavItems.filter((item) => item.allowed);
-
-  return (
-    <div className="dashboard-layout admin-layout" style={{ minHeight: "100vh", background: "#f1f5f9" }}>
-      <aside
-        className="dashboard-sidebar admin-sidebar"
-        style={{
-          background: "#0a2540",
-          color: "#ffffff",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "1.5rem 1rem"
-        }}
-      >
-        <div>
-          <div style={{ padding: "0 0.5rem 1rem", borderBottom: "1px solid rgba(255,255,255,0.12)", marginBottom: "1rem" }}>
-            <div style={{ fontSize: "1.25rem", fontWeight: 800 }}>
-              SkillsHub<span style={{ color: "#f59e0b" }}>.ng</span>
-            </div>
-            <div style={{ fontSize: "0.72rem", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.08em", marginTop: "0.2rem" }}>
-              Executive Command Centre
-            </div>
-          </div>
-
-          <nav className="sidebar-nav admin-nav-list" style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-            {navItems.map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "0.45rem",
-                    padding: "0.72rem 0.85rem",
-                    borderRadius: "10px",
-                    border: "none",
-                    background: active ? "#f59e0b" : "transparent",
-                    color: active ? "#0a2540" : "#e2e8f0",
-                    fontWeight: active ? 700 : 500,
-                    fontSize: "0.9rem",
-                    cursor: "pointer",
-                    textAlign: "left"
-                  }}
-                >
-                  <span>{item.icon} &nbsp;{item.label}</span>
-                  {typeof item.badge === "number" && (
-                    <span
-                      style={{
-                        fontSize: "0.75rem",
-                        padding: "0.12rem 0.5rem",
-                        borderRadius: "999px",
-                        background: active ? "#0a2540" : "rgba(255,255,255,0.14)",
-                        color: "#ffffff",
-                        fontWeight: 700
-                      }}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: "0.9rem", marginTop: "0.75rem" }}>
-          <div style={{ fontSize: "0.8rem", color: "#94a3b8", marginBottom: "0.65rem", padding: "0 0.25rem" }}>
-            Signed in as <strong style={{ color: "#ffffff" }}>{savedAdmin.fullName || "Admin"}</strong>
-            <div style={{ fontSize: "0.72rem", color: "#fbbf24", fontWeight: 700, marginTop: "0.15rem" }}>
-              Role: {currentSubRole}
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-            <Link
-              to="/"
-              style={{
-                flex: 1,
-                textAlign: "center",
-                padding: "0.55rem",
-                borderRadius: "8px",
-                background: "rgba(255,255,255,0.1)",
-                color: "#ffffff",
-                fontSize: "0.82rem",
-                fontWeight: 600,
-                textDecoration: "none"
-              }}
-            >
-              ↗ Public Site
-            </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              style={{
-                flex: 1,
-                padding: "0.55rem",
-                borderRadius: "8px",
-                border: "1px solid rgba(248,113,113,0.45)",
-                background: "rgba(239,68,68,0.15)",
-                color: "#fecaca",
-                fontWeight: 600,
-                fontSize: "0.82rem",
-                cursor: "pointer"
-              }}
-            >
-              Sign Out
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <div className="dashboard-main admin-main" style={{ padding: "2rem 2.25rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem", marginBottom: "1.75rem" }}>
-          <div>
-            <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#d97706", letterSpacing: "0.08em", textTransform: "uppercase" }}>
-              SKILLSHUB.NG GOVERNANCE &amp; ANALYTICS
-            </span>
-            <h1 style={{ fontSize: "1.65rem", color: "#0a2540", marginTop: "0.15rem" }}>
-              {navItems.find((n) => n.id === activeTab)?.label}
-            </h1>
-          </div>
-          <button type="button" onClick={loadAdminData} className="btn-outline" style={{ background: "#ffffff" }}>
-            ↻ Sync Live Aiven Data
-          </button>
-        </div>
-
-        {statusBanner && (
-          <div
-            style={{
-              background: "#dcfce7",
-              color: "#166534",
-              border: "1px solid #86efac",
-              padding: "0.75rem 1rem",
-              borderRadius: "10px",
-              marginBottom: "1.5rem",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              fontWeight: 600,
-              fontSize: "0.9rem"
-            }}
-          >
-            <span>✓ {statusBanner}</span>
-            <button type="button" onClick={() => setStatusBanner("")} style={{ background: "none", border: "none", cursor: "pointer", fontWeight: 800, color: "#166534" }}>
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* TAB 1: EXECUTIVE INSIGHTS */}
-        {activeTab === "overview" && (
-          <div>
-            <div style={{ background: "#ffffff", padding: "1.1rem 1.4rem", borderRadius: "14px", border: "1px solid #e2e8f0", marginBottom: "1.35rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
-              <span style={{ fontWeight: 700, color: "#0a2540", fontSize: "0.9rem" }}>
-                📅 Filter Analytics Period:
-              </span>
-              <div className="filter-bar" style={{ width: "auto" }}>
-                {TIMEFRAME_OPTIONS.map((tf) => (
-                  <button
-                    key={tf.id}
-                    type="button"
-                    onClick={() => setAdminTimeframe(tf.id)}
-                    style={{
-                      padding: "0.42rem 0.85rem",
-                      borderRadius: "999px",
-                      border: adminTimeframe === tf.id ? "none" : "1px solid #cbd5e1",
-                      background: adminTimeframe === tf.id ? "#0a2540" : "#f8fafc",
-                      color: adminTimeframe === tf.id ? "#ffffff" : "#334155",
-                      fontWeight: 700,
-                      fontSize: "0.8rem",
-                      cursor: "pointer"
-                    }}
-                  >
-                    {tf.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="kpi-grid" style={{ marginBottom: "1.75rem" }}>
-              <div className="kpi-card" style={{ background: "#ffffff", padding: "1.4rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>
-                  REVENUE ({TIMEFRAME_OPTIONS.find((t) => t.id === adminTimeframe)?.label.toUpperCase()})
-                </div>
-                <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "#0a2540", margin: "0.3rem 0" }}>
-                  ₦{totalRevenueGenerated.toLocaleString()}
-                </div>
-                <div style={{ fontSize: "0.78rem", color: "#16a34a", fontWeight: 600 }}>
-                  {filteredAdminEnrollments.length} Enrollment(s) in Period
-                </div>
-              </div>
-
-              <div className="kpi-card" style={{ background: "#ffffff", padding: "1.4rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>REGISTERED USERS &amp; TEAM</div>
-                <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "#0a2540", margin: "0.3rem 0" }}>
-                  {overview.users.length}
-                </div>
-                <div style={{ fontSize: "0.78rem", color: "#475569" }}>
-                  {studentUsers.length} Students • {instructorCount} Tutors • {adminTeamCount} Admins
-                </div>
-              </div>
-
-              <div className="kpi-card" style={{ background: "#ffffff", padding: "1.4rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>PUBLISHED COURSES</div>
-                <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "#0a2540", margin: "0.3rem 0" }}>
-                  {allCourses.length}
-                </div>
-                <div style={{ fontSize: "0.78rem", color: "#475569" }}>
-                  {overview.courses.length} Live MySQL • {mockCourses.length} Core
-                </div>
-              </div>
-
-              <div className="kpi-card" style={{ background: "#ffffff", padding: "1.4rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 600 }}>SUPPORT INQUIRIES</div>
-                <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "#0a2540", margin: "0.3rem 0" }}>
-                  {overview.messages.length}
-                </div>
-                <div style={{ fontSize: "0.78rem", color: "#d97706", fontWeight: 600 }}>
-                  {Math.max(0, overview.messages.length - resolvedTicketIds.length)} Open Ticket(s)
-                </div>
-              </div>
-            </div>
-
-            <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0", marginBottom: "1.75rem" }}>
-              <h3 style={{ color: "#0a2540", marginBottom: "1rem" }}>
-                Platform Revenue &amp; Student Sign-Ups ({TIMEFRAME_OPTIONS.find((t) => t.id === adminTimeframe)?.label})
-              </h3>
-              <div style={{ display: "grid", gridTemplateColumns: `repeat(${adminChartData.length}, minmax(36px, 1fr))`, gap: "0.5rem", alignItems: "end", height: "200px", padding: "1rem 0.25rem 0", borderBottom: "2px solid #e2e8f0" }}>
-                {adminChartData.map((bar, idx) => {
-                  const heightPct = bar.revenue > 0 ? Math.max(14, Math.round((bar.revenue / maxAdminChartRevenue) * 100)) : 6;
-                  return (
-                    <div key={idx} style={{ display: "flex", flexDirection: "column", alignItems: "center", height: "100%", justifyContent: "flex-end" }}>
-                      <span style={{ fontSize: "0.68rem", fontWeight: 700, color: "#0a2540", marginBottom: "0.3rem" }}>
-                        {bar.revenue > 0 ? `₦${(bar.revenue / 1000).toFixed(0)}k` : "₦0"}
-                      </span>
-                      <div
-                        title={`${bar.label}: ${bar.students} student(s) • ₦${bar.revenue.toLocaleString()}`}
-                        style={{
-                          width: "100%",
-                          maxWidth: "48px",
-                          height: `${heightPct}%`,
-                          background: bar.revenue > 0 ? "linear-gradient(180deg, #f59e0b 0%, #0a2540 100%)" : "#e2e8f0",
-                          borderRadius: "8px 8px 0 0",
-                          transition: "height 0.3s ease"
-                        }}
-                      />
-                      <span style={{ fontSize: "0.68rem", color: "#64748b", marginTop: "0.35rem" }}>{bar.students}</span>
-                    </div>
-                  );
-                })}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: `repeat(${adminChartData.length}, minmax(36px, 1fr))`, gap: "0.5rem", textAlign: "center", marginTop: "0.45rem" }}>
-                {adminChartData.map((bar, idx) => (
-                  <div key={idx} style={{ fontSize: "0.68rem", fontWeight: 600, color: "#475569" }}>{bar.label}</div>
-                ))}
-              </div>
-            </div>
-
-            <div className="two-col" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.5rem" }}>
-              <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-                <h3 style={{ marginBottom: "1rem", color: "#0a2540" }}>Course &amp; Learner Performance</h3>
-                {allCourses.slice(0, 6).map((course, idx) => {
-                  const courseEnrolls = overview.enrollments.filter((e) => e.course_id === course.id).length;
-                  const completionRate = Math.min(96, 68 + idx * 5 + courseEnrolls * 4);
-                  return (
-                    <div key={course.id} style={{ marginBottom: "1rem" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.86rem", marginBottom: "0.3rem", gap: "0.5rem" }}>
-                        <strong style={{ color: "#1e293b" }}>{course.title}</strong>
-                        <span style={{ color: "#64748b", whiteSpace: "nowrap" }}>{completionRate}% Avg</span>
-                      </div>
-                      <div style={{ height: "8px", background: "#e2e8f0", borderRadius: "999px", overflow: "hidden" }}>
-                        <div style={{ width: `${completionRate}%`, height: "100%", background: "#0a2540" }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-                <h3 style={{ marginBottom: "1rem", color: "#0a2540" }}>Quick Administrative Controls</h3>
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                  <button type="button" onClick={() => setActiveTab("users")} className="btn-outline" style={{ justifyContent: "space-between" }}>
-                    <span>🛡️ Add Sub-Admin (Support, Operations Manager)</span>
-                    <span>→</span>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab("courses")} className="btn-outline" style={{ justifyContent: "space-between" }}>
-                    <span>📚 Upload Course or Edit Instructor Name</span>
-                    <span>→</span>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab("access")} className="btn-outline" style={{ justifyContent: "space-between" }}>
-                    <span>🔑 Grant or Monitor Student Course Access</span>
-                    <span>→</span>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab("support")} className="btn-outline" style={{ justifyContent: "space-between" }}>
-                    <span>📩 Resolve Support Tickets</span>
-                    <span>→</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: UPLOAD & EDIT COURSES */}
-        {activeTab === "courses" && (
-          <div className="two-col" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.75rem", alignItems: "start" }}>
-            <form
-              onSubmit={handleAdminSaveCourse}
-              style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "0.95rem" }}
-            >
-              <h3>{courseFormId ? `Edit Course: ${courseTitle}` : "Upload New Course to Platform"}</h3>
-
-              <div>
-                <label style={{ display: "block", fontWeight: 600, marginBottom: "0.3rem" }}>Course Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={courseTitle}
-                  onChange={(e) => setCourseTitle(e.target.value)}
-                  placeholder="e.g., CAC Post-Incorporation Compliance"
-                  style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontWeight: 600, marginBottom: "0.3rem" }}>Assigned Instructor Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={courseInstructor}
-                  onChange={(e) => setCourseInstructor(e.target.value)}
-                  placeholder="Enter or edit instructor's full name"
-                  style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                />
-              </div>
-
-              <div className="two-col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
-                <div>
-                  <label style={{ display: "block", fontWeight: 600, marginBottom: "0.3rem" }}>Category *</label>
-                  <select
-                    value={courseCategory}
-                    onChange={(e) => setCourseCategory(e.target.value)}
-                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                  >
-                    <option>CAC &amp; Compliance</option>
-                    <option>Tax &amp; SCUML</option>
-                    <option>Paid Advertising</option>
-                    <option>AI &amp; Content Systems</option>
-                    <option>Web &amp; Tech Skills</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontWeight: 600, marginBottom: "0.3rem" }}>Price (₦) *</label>
-                  <input
-                    type="number"
-                    required
-                    value={coursePrice}
-                    onChange={(e) => setCoursePrice(e.target.value)}
-                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontWeight: 600, marginBottom: "0.3rem" }}>Video Lesson URL (YouTube / MP4)</label>
-                <input
-                  type="url"
-                  value={courseVideoUrl}
-                  onChange={(e) => setCourseVideoUrl(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontWeight: 600, marginBottom: "0.3rem" }}>Course Summary *</label>
-                <textarea
-                  rows="3"
-                  required
-                  value={courseDescription}
-                  onChange={(e) => setCourseDescription(e.target.value)}
-                  placeholder="Course curriculum and learning outcomes..."
-                  style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                />
-              </div>
-
-              <button type="submit" className="btn-primary" style={{ padding: "0.75rem" }}>
-                {courseFormId ? "Save Course & Instructor Changes" : "+ Publish Course Now"}
-              </button>
-
-              {courseFormId && (
-                <button type="button" onClick={resetCourseForm} className="btn-outline">
-                  Cancel Edit
-                </button>
-              )}
-            </form>
-
-            <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-              <h3 style={{ marginBottom: "1rem" }}>All Platform Courses ({overview.courses.length} Live DB)</h3>
-              {overview.courses.length === 0 ? (
-                <p style={{ color: "#64748b" }}>No custom courses in MySQL yet. Use the form on the left to publish one!</p>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
-                  {overview.courses.map((c) => (
-                    <div key={c.id} style={{ padding: "1rem", borderRadius: "10px", border: "1px solid #e2e8f0", background: "#f8fafc" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem", flexWrap: "wrap" }}>
-                        <div>
-                          <span className="course-badge">{c.category}</span>
-                          <h4 style={{ marginTop: "0.3rem", color: "#0a2540" }}>{c.title}</h4>
-                          <p style={{ fontSize: "0.84rem", color: "#475569", marginTop: "0.2rem" }}>
-                            Instructor: <strong>{c.instructor_name}</strong> • Price: <strong style={{ color: "#ea580c" }}>₦{Number(c.price).toLocaleString()}</strong>
-                          </p>
-                        </div>
-                        <div style={{ display: "flex", gap: "0.4rem" }}>
-                          <button type="button" onClick={() => startEditingCourse(c)} className="btn-outline" style={{ padding: "0.35rem 0.7rem", fontSize: "0.8rem" }}>
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCourse(c)}
-                            style={{ padding: "0.35rem 0.7rem", borderRadius: "6px", border: "1px solid #fca5a5", background: "#fef2f2", color: "#b91c1c", fontWeight: 600, fontSize: "0.8rem", cursor: "pointer" }}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: GRANT & MONITOR STUDENT COURSE ACCESS */}
-        {activeTab === "access" && (
-          <div className="two-col" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.75rem", alignItems: "start" }}>
-            <form
-              onSubmit={handleGrantStudentAccess}
-              style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "1rem" }}
-            >
-              <h3>🔑 Unlock Paid Course for a Student</h3>
-              <p style={{ fontSize: "0.86rem", color: "#64748b" }}>
-                When a student pays via bank transfer or installment, select their account and the course to immediately unlock it on their Student Portal.
-              </p>
-
-              <div>
-                <label style={{ display: "block", fontWeight: 600, marginBottom: "0.3rem" }}>Select Student *</label>
-                <select
-                  required
-                  value={selectedStudentId}
-                  onChange={(e) => setSelectedStudentId(e.target.value)}
-                  style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                >
-                  <option value="">-- Choose Registered Student --</option>
-                  {overview.users.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.full_name} ({u.email}) [{u.role}]
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontWeight: 600, marginBottom: "0.3rem" }}>Select Course to Unlock *</label>
-                <select
-                  required
-                  value={selectedCourseId}
-                  onChange={(e) => setSelectedCourseId(e.target.value)}
-                  style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                >
-                  <option value="">-- Choose Course --</option>
-                  {allCourses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title} (₦{Number(c.price).toLocaleString()})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontWeight: 600, marginBottom: "0.3rem" }}>Payment Receipt / Reference Note</label>
-                <input
-                  type="text"
-                  value={grantNote}
-                  onChange={(e) => setGrantNote(e.target.value)}
-                  placeholder="e.g., GTBank Transfer Confirmed #8821"
-                  style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                />
-              </div>
-
-              <button type="submit" className="btn-primary" style={{ padding: "0.75rem" }}>
-                ✓ Grant Instant Course Access
-              </button>
-            </form>
-
-            <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-              <h3 style={{ marginBottom: "1rem" }}>Active Student Course Access ({overview.enrollments.length})</h3>
-              {overview.enrollments.length === 0 ? (
-                <p style={{ color: "#64748b" }}>
-                  No active student enrollments yet. Use the form on the left to unlock a course for any student!
-                </p>
-              ) : (
-                <div className="table-responsive">
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
-                    <thead>
-                      <tr style={{ background: "#f8fafc", borderBottom: "2px solid #e2e8f0", textAlign: "left" }}>
-                        <th style={{ padding: "0.65rem" }}>Student</th>
-                        <th style={{ padding: "0.65rem" }}>Unlocked Course</th>
-                        <th style={{ padding: "0.65rem" }}>Reference</th>
-                        <th style={{ padding: "0.65rem" }}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {overview.enrollments.map((enr) => (
-                        <tr key={enr.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                          <td style={{ padding: "0.65rem", fontWeight: 600 }}>{enr.student_name || `User #${enr.user_id}`}</td>
-                          <td style={{ padding: "0.65rem" }}>{enr.course_title || `Course #${enr.course_id}`}</td>
-                          <td style={{ padding: "0.65rem", color: "#16a34a", fontWeight: 600 }}>{enr.payment_reference || "VERIFIED"}</td>
-                          <td style={{ padding: "0.65rem" }}>
-                            <button
-                              type="button"
-                              onClick={() => handleRevokeAccess(enr)}
-                              style={{ padding: "0.3rem 0.6rem", borderRadius: "6px", border: "1px solid #fca5a5", background: "#fef2f2", color: "#b91c1c", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}
-                            >
-                              Revoke
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: SUB-ADMIN TEAM CREATOR & USER ROLES */}
-        {activeTab === "users" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
-            <form
-              onSubmit={handleCreateSubAdmin}
-              style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}
-            >
-              <div style={{ marginBottom: "1rem" }}>
-                <span className="course-badge">ADMIN TEAM &amp; DELEGATION</span>
-                <h3 style={{ marginTop: "0.35rem", color: "#0a2540" }}>
-                  🛡️ Add New Sub-Admin (Customer Support, Operations Manager, Finance)
-                </h3>
-                <p style={{ fontSize: "0.86rem", color: "#64748b" }}>
-                  Create dedicated admin team accounts so your staff can log in at <strong>/admin-login</strong> to help manage students, courses, and support tickets.
-                </p>
-              </div>
-
-              <div className="form-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "0.9rem", alignItems: "end" }}>
-                <div>
-                  <label style={{ display: "block", fontWeight: 600, fontSize: "0.85rem", marginBottom: "0.3rem" }}>Staff Full Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={subAdminName}
-                    onChange={(e) => setSubAdminName(e.target.value)}
-                    placeholder="e.g., Chidinma Okafor"
-                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontWeight: 600, fontSize: "0.85rem", marginBottom: "0.3rem" }}>Work Email *</label>
-                  <input
-                    type="email"
-                    required
-                    value={subAdminEmail}
-                    onChange={(e) => setSubAdminEmail(e.target.value)}
-                    placeholder="support@skillshub.ng"
-                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontWeight: 600, fontSize: "0.85rem", marginBottom: "0.3rem" }}>Department / Sub-Admin Role *</label>
-                  <select
-                    value={subAdminRoleTitle}
-                    onChange={(e) => setSubAdminRoleTitle(e.target.value)}
-                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                  >
-                    <option value="Customer Support Lead">Customer Support Lead</option>
-                    <option value="Operations Manager">Operations Manager</option>
-                    <option value="Course & Curriculum Manager">Course &amp; Curriculum Manager</option>
-                    <option value="Finance & Admissions Officer">Finance &amp; Admissions Officer</option>
-                    <option value="Quality Assurance & Compliance">Quality Assurance &amp; Compliance</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontWeight: 600, fontSize: "0.85rem", marginBottom: "0.3rem" }}>Temporary Password *</label>
-                  <input
-                    type="password"
-                    required
-                    value={subAdminPassword}
-                    onChange={(e) => setSubAdminPassword(e.target.value)}
-                    placeholder="Create login password"
-                    style={{ width: "100%", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                  />
-                </div>
-
-                <button type="submit" disabled={creatingSubAdmin} className="btn-primary" style={{ padding: "0.68rem 1rem" }}>
-                  {creatingSubAdmin ? "Adding..." : "+ Create Sub-Admin"}
-                </button>
-              </div>
-            </form>
-
-            <div style={{ background: "#ffffff", padding: "1.5rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem", marginBottom: "1.25rem" }}>
-                <input
-                  type="text"
-                  placeholder="Search by name, email, or staff role..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  style={{ padding: "0.65rem 0.9rem", borderRadius: "8px", border: "1px solid #cbd5e1", flex: "1 1 240px" }}
-                />
-                <div className="filter-bar" style={{ width: "auto" }}>
-                  {["all", "admin", "instructor", "student"].map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      className={roleFilter === r ? "filter-btn active" : "filter-btn"}
-                      onClick={() => setRoleFilter(r)}
-                    >
-                      {r === "admin" ? "ADMINS & STAFF" : r.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="table-responsive">
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9rem" }}>
-                  <thead>
-                    <tr style={{ background: "#f8fafc", borderBottom: "2px solid #e2e8f0", textAlign: "left" }}>
-                      <th style={{ padding: "0.75rem" }}>Full Name</th>
-                      <th style={{ padding: "0.75rem" }}>Email Address</th>
-                      <th style={{ padding: "0.75rem" }}>Designation / Department</th>
-                      <th style={{ padding: "0.75rem" }}>System Role</th>
-                      <th style={{ padding: "0.75rem" }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUsers.map((u) => (
-                      <tr key={u.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                        <td style={{ padding: "0.8rem", fontWeight: 600 }}>{u.full_name}</td>
-                        <td style={{ padding: "0.8rem", color: "#475569" }}>{u.email}</td>
-                        <td style={{ padding: "0.8rem" }}>
-                          {u.role === "admin" ? (
-                            <span className="course-badge" style={{ background: "#fef3c7", color: "#92400e" }}>
-                              {u.sub_role || "Super Admin"}
-                            </span>
-                          ) : (
-                            <span style={{ color: "#64748b", fontSize: "0.83rem" }}>
-                              {u.role === "instructor" ? "Course Faculty" : "Enrolled Learner"}
-                            </span>
-                          )}
-                        </td>
-                        <td style={{ padding: "0.8rem" }}>
-                          <select
-                            value={u.role}
-                            onChange={(e) => handleRoleChange(u.id, e.target.value, e.target.value === "admin" ? "Sub-Admin" : null)}
-                            style={{ padding: "0.4rem 0.6rem", borderRadius: "6px", border: "1px solid #cbd5e1", fontWeight: 600 }}
-                          >
-                            <option value="student">Student</option>
-                            <option value="instructor">Instructor</option>
-                            <option value="admin">Admin / Sub-Admin</option>
-                          </select>
-                        </td>
-                        <td style={{ padding: "0.8rem" }}>
-                          {u.email !== savedAdmin.email ? (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveUser(u)}
-                              style={{ padding: "0.4rem 0.75rem", borderRadius: "6px", border: "1px solid #fca5a5", background: "#fef2f2", color: "#b91c1c", fontWeight: 600, cursor: "pointer" }}
-                            >
-                              Remove
-                            </button>
-                          ) : (
-                            <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Current Session</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: SUPPORT DESK */}
-        {activeTab === "support" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            {overview.messages.length === 0 ? (
-              <div style={{ background: "#ffffff", padding: "2rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
-                <p style={{ color: "#64748b" }}>Support inbox is completely clear.</p>
-              </div>
-            ) : (
-              overview.messages.map((m) => {
-                const isResolved = resolvedTicketIds.includes(m.id);
-                return (
-                  <div
-                    key={m.id}
-                    style={{
-                      background: "#ffffff",
-                      padding: "1.4rem",
-                      borderRadius: "14px",
-                      border: isResolved ? "1px solid #86efac" : "1px solid #e2e8f0",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "flex-start",
-                      flexWrap: "wrap",
-                      gap: "1rem"
-                    }}
-                  >
-                    <div style={{ flex: "1 1 260px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.4rem" }}>
-                        <span className="course-badge" style={isResolved ? { background: "#dcfce7", color: "#166534" } : undefined}>
-                          {isResolved ? "✓ RESOLVED" : "OPEN TICKET"}
-                        </span>
-                        <strong style={{ color: "#0a2540" }}>{m.subject || "Learner Support Request"}</strong>
-                      </div>
-                      <p style={{ fontSize: "0.84rem", color: "#64748b", marginBottom: "0.5rem" }}>
-                        From: <strong>{m.full_name || m.name || "Visitor"}</strong> ({m.email})
-                      </p>
-                      <p style={{ fontSize: "0.92rem", color: "#334155", lineHeight: 1.55 }}>{m.message}</p>
-                    </div>
-
-                    <div className="card-actions" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleResolveTicket(m.id)}
-                        className="btn-outline"
-                        style={{ padding: "0.45rem 0.85rem", fontSize: "0.82rem" }}
-                      >
-                        {isResolved ? "Reopen Ticket" : "✓ Mark Resolved"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMessage(m.id)}
-                        style={{
-                          padding: "0.45rem 0.85rem",
-                          borderRadius: "8px",
-                          border: "1px solid #fca5a5",
-                          background: "#fef2f2",
-                          color: "#b91c1c",
-                          fontWeight: 600,
-                          fontSize: "0.82rem",
-                          cursor: "pointer"
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+export { AdminDashboard } from "./AdminDashboard";

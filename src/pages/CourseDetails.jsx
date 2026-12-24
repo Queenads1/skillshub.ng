@@ -44,18 +44,18 @@ export default function CourseDetails() {
         </div>
       </section>
 
-      <section className="container" style={{ padding: "3rem 1.25rem", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "2rem", alignItems: "start" }}>
-        <div style={{ background: "#fff", padding: "2rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
+      <section className="container course-detail-grid" style={{ padding: "2.5rem 1.25rem" }}>
+        <div className="panel-card">
           <h2 style={{ marginBottom: "1rem" }}>What You Will Master</h2>
           <ul style={{ paddingLeft: "1.25rem", color: "#334155", display: "flex", flexDirection: "column", gap: "0.65rem" }}>
             <li>Step-by-step HD video lessons tailored for Nigerian founders and professionals</li>
             <li>Downloadable checklists, compliance templates, and practical frameworks</li>
-            <li>Direct Q&A support and lifetime access inside your SkillsHub.ng Student Portal</li>
+            <li>Direct Q&amp;A support and lifetime access inside your SkillsHub.ng Student Portal</li>
             <li>Certificate of Completion upon finishing all modules</li>
           </ul>
         </div>
 
-        <div style={{ background: "#fff", padding: "2rem", borderRadius: "14px", border: "2px solid #f97316", boxShadow: "0 14px 30px rgba(10, 37, 64, 0.08)" }}>
+        <div className="panel-card" style={{ border: "2px solid #f97316", boxShadow: "0 14px 30px rgba(10, 37, 64, 0.08)" }}>
           <img
             src={course.thumbnail}
             alt={course.title}

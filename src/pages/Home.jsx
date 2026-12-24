@@ -87,13 +87,7 @@ export default function Home() {
 
       {/* Vibrant Proof & Credibility Bar */}
       <section className="container" style={{ marginTop: "-2.25rem", position: "relative", zIndex: 10 }}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "1.1rem"
-          }}
-        >
+        <div className="stats-grid">
           <div className="stat-card stat-purple">
             <h2>2,000+</h2>
             <p>Businesses Registered</p>

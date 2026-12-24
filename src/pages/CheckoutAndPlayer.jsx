@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { mockCourses } from "../data/mockCourses";
 
-const API_BASE_URL = import.meta.env.vite_api_url || import.meta.env.vite_api_url || "https://skillshub-ng.onrender.com/api";
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "https://skillshub-ng.onrender.com/api";
 
 // Helper to convert standard YouTube watch URLs into embeddable URLs
 function getEmbedVideoUrl(url) {
@@ -100,7 +101,7 @@ export function CheckoutPage() {
       }
 
       navigate(`/learn/${data.courseId}`);
-    } catch (err) {
+    } catch {
       setErrorMsg("Cannot reach SkillsHub.ng payment server on Port 5000.");
     } finally {
       setProcessing(false);
@@ -123,9 +124,9 @@ export function CheckoutPage() {
         Instant access to your course video lessons & downloadable templates immediately after payment.
       </p>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: "1.75rem" }}>
+      <div className="checkout-grid">
         {/* Order Summary Card */}
-        <div style={{ background: "#fff", padding: "1.75rem", borderRadius: "14px", border: "1px solid #e2e8f0" }}>
+        <div className="panel-card">
           <span className="course-badge">{course.category}</span>
           <h3 style={{ marginTop: "0.4rem" }}>{course.title}</h3>
           <p className="course-instructor">Instructor: {course.instructor}</p>
@@ -261,23 +262,22 @@ export function CoursePlayer() {
       </div>
 
       {/* Video Player Box */}
-      <div style={{ background: "#061526", borderRadius: "16px", overflow: "hidden", border: "3px solid #f97316", boxShadow: "0 20px 40px rgba(10,37,64,0.25)" }}>
+      <div className="responsive-video-box" style={{ borderRadius: "16px", overflow: "hidden", border: "3px solid #f97316", boxShadow: "0 20px 40px rgba(10,37,64,0.25)" }}>
         {embedUrl ? (
           embedUrl.endsWith(".mp4") ? (
-            <video controls style={{ width: "100%", maxHeight: "520px", display: "block" }}>
+            <video controls>
               <source src={embedUrl} type="video/mp4" />
             </video>
           ) : (
             <iframe
               src={embedUrl}
               title={enrollment.title}
-              style={{ width: "100%", height: "500px", border: "none", display: "block" }}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
           )
         ) : (
-          <div style={{ padding: "4rem 2rem", textAlign: "center", color: "#fff" }}>
+          <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "#fff" }}>
             <h3>Video Lesson Preparing</h3>
             <p style={{ color: "#cbd5e1", marginTop: "0.5rem" }}>
               Your instructor is uploading the HD video link for this module. Check back shortly!

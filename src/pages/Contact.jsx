@@ -28,7 +28,7 @@ export default function Contact() {
       }
 
       setSubmitted(true);
-    } catch (err) {
+    } catch {
       alert("Cannot reach SkillsHub.ng backend on Port 5000.");
     } finally {
       setLoading(false);
@@ -47,9 +47,9 @@ export default function Contact() {
         </div>
       </section>
 
-      <section className="container" style={{ padding: "3.5rem 1.25rem", maxWidth: "720px" }}>
+      <section className="container" style={{ padding: "clamp(2rem, 4vw, 3.5rem) 1.25rem", maxWidth: "720px" }}>
         {submitted ? (
-          <div style={{ background: "#fff", padding: "2.5rem", borderRadius: "14px", border: "1px solid #cbd5e1", textAlign: "center" }}>
+          <div className="panel-card" style={{ borderColor: "#cbd5e1", textAlign: "center" }}>
             <span className="course-badge">MESSAGE SAVED TO DATABASE</span>
             <h2 style={{ marginTop: "0.5rem", marginBottom: "0.75rem" }}>Thank You for Reaching Out!</h2>
             <p style={{ color: "#475569", marginBottom: "1.5rem" }}>
@@ -68,7 +68,8 @@ export default function Contact() {
         ) : (
           <form
             onSubmit={handleSubmit}
-            style={{ background: "#fff", padding: "2.25rem", borderRadius: "14px", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", gap: "1.1rem" }}
+            className="panel-card"
+            style={{ display: "flex", flexDirection: "column", gap: "1.1rem" }}
           >
             <div>
               <label style={{ display: "block", fontWeight: 600, marginBottom: "0.35rem" }}>Full Name</label>

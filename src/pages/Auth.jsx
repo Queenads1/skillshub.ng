@@ -323,8 +323,8 @@ export function Login() {
   };
 
   return (
-    <div className="container" style={{ maxWidth: "440px", padding: "4rem 1rem", minHeight: "75vh" }}>
-      <div style={{ background: "#fff", padding: "2rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+    <div className="container" style={{ maxWidth: "440px", padding: "clamp(2rem, 5vw, 4rem) 1rem", minHeight: "75vh" }}>
+      <div className="panel-card">
         <h2 style={{ marginBottom: "0.5rem" }}>Welcome Back</h2>
         <p style={{ color: "#64748b", marginBottom: "1.5rem" }}>
           Log in to your private SkillsHub.ng portal
@@ -456,8 +456,8 @@ export function Register() {
   };
 
   return (
-    <div className="container" style={{ maxWidth: "460px", padding: "4rem 1rem", minHeight: "75vh" }}>
-      <div style={{ background: "#fff", padding: "2rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+    <div className="container" style={{ maxWidth: "460px", padding: "clamp(2rem, 5vw, 4rem) 1rem", minHeight: "75vh" }}>
+      <div className="panel-card">
         <h2 style={{ marginBottom: "0.5rem" }}>Create an Account</h2>
         <p style={{ color: "#64748b", marginBottom: "1.5rem" }}>
           Join SkillsHub.ng as a Learner or Instructor
@@ -580,12 +580,10 @@ export function AdminLogin() {
   };
 
   return (
-    <div className="container" style={{ maxWidth: "440px", padding: "4rem 1rem", minHeight: "75vh" }}>
+    <div className="container" style={{ maxWidth: "440px", padding: "clamp(2rem, 5vw, 4rem) 1rem", minHeight: "75vh" }}>
       <div
+        className="panel-card"
         style={{
-          background: "#fff",
-          padding: "2rem",
-          borderRadius: "12px",
           border: "2px solid #0a2540",
           boxShadow: "0 16px 32px rgba(10,37,64,0.1)"
         }}

@@ -19,13 +19,7 @@ export default function About() {
 
       {/* Impact Metrics Strip */}
       <section className="container" style={{ marginTop: "-2.25rem", position: "relative", zIndex: 10 }}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "1.1rem"
-          }}
-        >
+        <div className="stats-grid">
           <div className="stat-card stat-purple">
             <h2>2,000+</h2>
             <p>Businesses Registered</p>
@@ -107,7 +101,7 @@ export default function About() {
             {/* Executive Biography */}
             <div>
               <span className="hero-pill">MEET THE FOUNDER</span>
-              <h2 style={{ fontSize: "2.25rem", marginTop: "0.85rem", lineHeight: 1.2 }}>
+              <h2 style={{ fontSize: "clamp(1.5rem, 3.5vw, 2.25rem)", marginTop: "0.85rem", lineHeight: 1.2 }}>
                 Uchedu Chidimma Esther
               </h2>
               <p style={{ color: "#f3d576", fontWeight: 600, fontSize: "0.95rem", marginTop: "0.35rem" }}>
